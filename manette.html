@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Manette du Grand Rucher</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#17463d">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Young+Serif&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23f5b301'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="manette.css">
+</head>
+<body>
+<div id="pads"><div id="pg" aria-label="Joystick"><div id="stick"><i></i></div></div><div id="pd" aria-label="Regarder autour"><span id="pinfo"></span></div></div>
+<div id="jeu" hidden>
+  <header id="haut"><button id="bmoi" data-a="ouvrir" data-v="moi" aria-label="Mon personnage"></button><div id="avoirs"></div></header>
+  <button id="mission" data-a="mission"></button>
+  <button id="saison" data-a="ouvrir" data-v="saisons" hidden></button>
+  <button id="mode" data-a="mode"></button>
+  <button id="rentrer" data-a="voyage" data-v="vallee" hidden></button>
+  <div id="coups" hidden></div>
+  <div id="chasse" hidden></div>
+  <button id="agir" hidden></button>
+  <nav id="bas"></nav>
+  <section id="barrebat" hidden></section>
+</div>
+<aside id="feuille" hidden></aside>
+<section id="createur" hidden></section>
+<div id="voile" hidden></div>
+<section id="accueil" hidden><h1>Le Grand Rucher</h1><div id="entree"></div></section>
+<section id="parties" hidden></section>
+<section id="lien"><h1>Manette</h1><p id="ltexte">Je cherche la TV…</p><button class="b fort" id="lbouton" hidden>Réessayer</button><a class="b" href="./" id="ljeu" hidden>Jouer sur ce téléphone</a></section>
+<script type="module" src="js/manette.js"></script>
+</body>
+</html>

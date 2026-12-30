@@ -38,6 +38,12 @@
 <section id="titre"><div><h1>Le Grand Rucher</h1><p id="attente">L’île se réveille…</p><div id="entree" hidden></div></div></section>
 <section id="parties" hidden></section>
 <div id="noir"></div>
-<script type="module" src="js/ui.js"></script>
+<script>
+(function () { // les navigateurs de TV d'avant 2023 ont besoin d'une version traduite du jeu
+  var s = document.createElement('script'), neuf = Object.hasOwn && [].at; if (neuf) s.type = 'module'; else document.querySelector('link[href="style.css"]').href = 'ancien.css'; s.src = neuf ? 'js/ui.js' : 'js/ancien.js';
+  s.onerror = function () { document.getElementById('attente').textContent = 'Le jeu ne s’est pas chargé. Vérifie la connexion, puis recharge la page.'; }; document.body.appendChild(s);
+  setTimeout(function () { var a = document.getElementById('attente'); if (!window.G) a.textContent = 'Ce navigateur est trop ancien pour le jeu. Sur une TV, branche plutôt un ordinateur en HDMI.'; }, 25000);
+})();
+</script>
 </body>
 </html>

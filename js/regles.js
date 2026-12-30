@@ -2,6 +2,7 @@
 import { REGIONS, REG, PLANTES, PL, ACC, BATS, DUREES, NIVEAU_MAX, EQUIP, CONCOURS, VILLES, RIVAUX, SAISONS, STAGIAIRES } from './contenu.js';
 import { debutCommerce, avancerBoutique, avancerCommandes } from './commerce.js';
 export * from './commerce.js';
+export { NIVEAU_MAX };
 export const VERSION = 12, CASE = 4, BORD = 9;
 const oui = (texte = '', plus) => ({ ok: true, texte, ...plus }), non = texte => ({ ok: false, texte });
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
