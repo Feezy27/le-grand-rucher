@@ -1,7 +1,7 @@
 // Les écrans du jeu : du texte court, un seul bouton principal par écran.
 import { TAILLES } from './chasse.js';
 import * as J from './regles.js';
-import { REGIONS, REG, PLANTES, PL, ACCORDS, ACC, BATS, EQUIP, CONCOURS, VILLES, RIVAUX, SAISONS, STAGIAIRES, MENTOR } from './contenu.js';
+import { REGIONS, REG, PLANTES, PL, ACCORDS, ACC, BATS, EQUIP, CONCOURS, VILLES, RIVAUX, SAISONS, STAGIAIRES, MENTOR, PRODUITS, PR, DECOS } from './contenu.js';
 import { TAILLE, DEMI } from './terrain.js';
 import { h, nf, temps, ic, cout, gain, barre, pot, fleur, etoiles, RARE, btn, vues } from './commun.js';
 import { PEAUX, POILS, TEINTES, YEUX, CHOIX, CONDITIONS, ORDRE } from './perso.js';
@@ -18,7 +18,8 @@ export function effet(e, b, niv) {
     case 'ruche': case 'scierie': case 'carriere': return `${n(J.debit(e, b, niv))} ${J.NOMRES[J.PRODUIT[b.type]]} par minute`;
     case 'entrepot': return `${nf(J.capacite(faux('entrepot', niv)))} de chaque`;
     case 'miellerie': { const f = faux('miellerie', niv), c = J.nbCuves(f); return `${c} cuve${c > 1 ? 's' : ''}, ${J.nbPots(f)} pots par cuve`; }
-    case 'marche': return `Miels vendus +${6 * niv} %`;
+    case 'marche': return `${J.nbRayons(niv)} rayons de ${J.capRayon(niv)}, prix de tes produits +${6 * niv} %`;
+    case 'ciergerie': case 'fournil': case 'chai': case 'savonnerie': { const p = PRODUITS.find(q => q.bat === b.type); return `${(4 + 4 * niv) * p.fait} ${p.plur} à la fois, ${nf(J.valeurProd(faux(b.type, niv), p, null))} francs pièce${p.part ? ' et plus' : ''}`; }
     case 'atelier': return `Équipement jusqu’au niveau ${Math.min(J.EQ_MAX, niv + 1)}`;
     case 'jardin': return `${n(J.debit(e, b, niv) * 60)} fleurs par heure`;
     default: return '';
@@ -32,11 +33,12 @@ export const ECRANS = {
     const e = G.e, t = Date.now(), b = e.bat.find(q => q.id === +id); if (!b) return null; const B = BATS[b.type], max = b.niv >= (B.max || J.NIVEAU_MAX); let s = '';
     if (b.fin) s += `<div class="bloc"><p class="gros">${b.niv ? `Travaux vers le niveau ${b.niv + 1}` : 'En construction'}</p>${barre(b.debut, b.fin)}${hateBtn(e, 'bat:' + b.id, b.fin, t)}</div>`;
     if (J.enFile(e, b) >= 0) s += `<div class="bloc"><p class="gros">Dans la file, n° ${J.enFile(e, b) + 1}</p>${btn('annuler', b.id, 'Annuler et reprendre mes ressources', 'large')}</div>`;
-    if (['maison', 'entrepot', 'miellerie'].includes(b.type) && b.niv) s += btn('entrerdans', b.type, 'Entrer', 'fort large'); if (b.type === 'ruche' && b.att) s += `<p class="raison">${ic('frelon', 22)} Des frelons l’attaquent : elle produit peu.</p>${btn('pister', b.att - 1, 'Trouver leur nid', 'fort large')}`;
+    if (['maison', 'entrepot', 'miellerie', 'marche'].includes(b.type) && b.niv) s += btn('entrerdans', b.type, 'Entrer', 'fort large'); if (b.type === 'ruche' && b.att) s += `<p class="raison">${ic('frelon', 22)} Des frelons l’attaquent : elle produit peu.</p>${btn('pister', b.att - 1, 'Trouver leur nid', 'fort large')}`;
     const p = J.enAttente(e, b, t); if (J.debit(e, b) && !(b.fin && !b.niv)) s += btn('recolter', b.id, p ? `Récolter ${b.type === 'jardin' ? ic('fleur') : ic(J.PRODUIT[b.type])} ${nf(p)}` : 'Rien à récolter', p ? 'fort large' : 'large', p ? '' : 'x');
     if (b.niv && b.type === 'miellerie') s += btn('ouvrir', 'faire', 'Faire du miel', 'large') + cuves(G);
     if (b.niv && b.type === 'atelier') s += btn('ouvrir', 'equip', 'Améliorer mon équipement', 'fort large');
-    if (b.niv && b.type === 'marche') s += btn('ouvrir', 'miels', 'Vendre mes miels', 'fort large');
+    if (b.niv && b.type === 'marche') s += btn('ouvrir', 'boutique', 'Gérer ma boutique', 'large');
+    if (b.niv && PRODUITS.some(p => p.bat === b.type)) s += fabrique(G, b);
     if (b.type === 'jardin' && b.niv) s += `<h3>Fleur cultivée</h3><div class="choixfl">${Object.keys(e.vues).map(k => `<button class="fl" aria-pressed="${b.pl === k}" data-a="semer" data-v="${b.id}:${k}">${fleur(k)}<span>${PL[k].nom}</span></button>`).join('')}</div>`;
     if (b.type === 'ruche' && b.niv) { const v = Math.round(J.bonusRuche(e, b) * 100); s += `<p class="note">${v ? `Fleurs voisines : nectar +${v} %` : 'Près d’un jardin, elle produit 25 % de plus.'}</p>`; }
     if (!b.fin && J.enFile(e, b) < 0 && !max) {
@@ -93,12 +95,16 @@ export const ECRANS = {
   },
   // ---------- Les miels ----------
   miels(G) {
-    const e = G.e, v = G.vMiels ||= 'stock', l = Object.keys(e.miels).sort((a, b) => !e.miels[a].n - !e.miels[b].n || J.valeur(b) - J.valeur(a)); let s = segs('vMiels', v, [['stock', 'Mes miels'], ['accords', 'Accords secrets']]);
+    const e = G.e, v = G.vMiels ||= 'stock', l = Object.keys(e.miels).sort((a, b) => !e.miels[a].n - !e.miels[b].n || J.valeur(b) - J.valeur(a)), bo = J.nivBoutique(e), pc = bo && (e.cmd.offre || e.cmd.l.some(q => J.peutLivrer(e, q))) ? ' <i class="pt"></i>' : ''; let s = segs('vMiels', v, [['stock', 'Stock'], ...(bo ? [['commandes', 'Commandes' + pc], ['boutique', 'Boutique']] : []), ['accords', bo ? 'Accords' : 'Accords secrets']]);
+    if (!bo && (v === 'commandes' || v === 'boutique')) return { titre: 'Ta boutique', sous: 'Elle vend pour toi, même jeu fermé.', html: `<div class="grande moy"><img src="${G.vig.marche}" alt=""></div><p class="centre">${e.bat.some(q => q.type === 'marche') ? 'Elle est en construction.' : 'Bâtis-la d’abord dans ton village.'}</p>${btn('batir', '', 'Bâtir', 'fort large')}` };
+    if (v === 'commandes') return { titre: 'Commandes', sous: `${e.cmd.livrees} livrée${e.cmd.livrees > 1 ? 's' : ''}`, html: s + vCommandes(G) };
+    if (v === 'boutique') return { titre: 'Ta boutique', sous: `Niveau ${bo}. ${nf(e.shop.vendus)} vente${e.shop.vendus > 1 ? 's' : ''}`, img: G.vig.marche, html: s + vBoutique(G) };
     if (v === 'stock') {
       const reste = l.filter(c => e.miels[c].n > 1), total = reste.reduce((q, c) => q + J.gainVente(e, c, e.miels[c].n - 1), 0);
       s += `<div class="rang">${btn('ouvrir', 'faire', 'Faire du miel', 'fort')}${total ? btn('toutvendre', '', `Vendre tout, garder 1 pot de chaque : ${ic('francs', 18)}${nf(total)}`) : ''}</div>`;
+      const pr = PRODUITS.filter(p => J.nivType(e, p.bat)); if (pr.length) s += `<h3>Produits <small>${ic('cire', 18)} ${nf(e.cire)} cire</small></h3>${pr.map(p => { const b = e.bat.find(q => q.type === p.bat), n = e.prod[p.id]?.n || 0; return ligne(ic(p.id, 40), p.nom, n ? `${nf(n)} en stock, ${nf(J.prixArt(e, 'p:' + p.id))} francs pièce` : b.lot ? 'En fabrication' : 'Aucun en stock', btn('bat', b.id, b.lot ? 'Voir' : 'Fabriquer', 'petit')); }).join('')}<h3>Miels</h3>`;
       s += l.length ? l.map(c => ligne(pot(J.couleurMiel(c)), h(J.nomMiel(c)), `${e.miels[c].n} pot${e.miels[c].n > 1 ? 's' : ''}, note ${J.note(e, c)}${J.cours(e, c) < .8 ? '. <b class="baisse">Prix en baisse</b>' : ''}`, e.miels[c].n ? btn('ouvrir', 'vente:' + c, 'Vendre', 'petit') : '', e.miels[c].n ? '' : 'rien')).join('') : '<p class="vide">Tes miels seront rangés ici.</p>';
-      return { titre: 'Miels', sous: `${l.length} miel${l.length > 1 ? 's' : ''} créé${l.length > 1 ? 's' : ''}`, html: s };
+      return { titre: 'Commerce', sous: `${l.length} miel${l.length > 1 ? 's' : ''} créé${l.length > 1 ? 's' : ''}`, html: s };
     }
     const n = ACCORDS.filter(a => e.miels[a.cle]).length; s += '<p>Certains mélanges valent moitié plus. Un indice : une fleur de chacun.</p>' + ACCORDS.map(a => { const ok = e.miels[a.cle]; return ligne(pot(ok ? J.couleurMiel(a.cle) : '#cfcabb'), ok ? a.nom : '? ? ?', a.pl.map((p, i) => ok || i === 0 && e.vues[p] ? PL[p].nom : '?').join(' + '), ok ? `<span class="fait">Trouvé</span>` : '', ok ? '' : 'rien'); }).join('');
     return { titre: 'Accords secrets', sous: `${n} trouvé${n > 1 ? 's' : ''} sur ${ACCORDS.length}`, html: s };
@@ -106,6 +112,13 @@ export const ECRANS = {
   vente(G, cle) {
     const e = G.e, m = e.miels[cle]; if (!m?.n) return ECRANS.miels(G); if (G.venteDe !== cle) { G.venteDe = cle; G.pots = m.n; } const n = G.pots = Math.max(1, Math.min(G.pots || 1, m.n)), t = Date.now(), f = J.gainVente(e, cle, n, t), c = J.cours(e, cle, t), der = f - J.gainVente(e, cle, n - 1, t);
     return { titre: h(J.nomMiel(cle)), sous: `${nf(m.n)} pot${m.n > 1 ? 's' : ''} en stock`, retour: 'miels', html: `<div class="grande moy">${pot(J.couleurMiel(cle), 96)}</div>${m.n > 1 ? quantite('pots', n, m.n) : ''}<div id="calc"><p class="qte">${nf(n)} pot${n > 1 ? 's' : ''}</p><p class="centre">Premier pot à ${nf(J.prix(e, cle) * c)} francs${n > 1 ? `, dernier à ${nf(der)}` : ''}.</p>${c < .95 ? '<p class="centre baisse">Tu en as vendu beaucoup : le prix remontera avec le temps.</p>' : ''}${btn('vendre', cle, `Vendre pour ${ic('francs', 20)}${nf(f)}`, 'fort large')}</div>` };
+  },
+  // ---------- Un rayon de la boutique ----------
+  rayon(G, i) {
+    const e = G.e, N = J.nivBoutique(e), r = e.shop.ray[i], cap = J.capRayon(N), l = J.articles(e); let s = '';
+    if (r) s += `<div class="grande moy">${artIc(e, r.k, 90)}</div><p class="qte">${r.n}/${cap}</p>${segs('tarif', r.p, J.TARIFS.map((x, p) => [p, `${x.nom}<br>${ic('francs', 16)}${nf(J.prixArt(e, r.k) * x.k)}`])).replaceAll('data-v="', `data-v="${i}:`)}<p class="note">Un petit prix se vend plus vite.</p><div class="rang">${btn('garnir', `${i}|${r.k}`, 'Compléter', 'fort', !J.stockArt(e, r.k) || r.n >= cap)}${btn('viderrayon', i, 'Reprendre', '')}</div>`;
+    s += `<h3>${r ? 'Mettre autre chose' : 'Que veux-tu vendre ?'}</h3>${l.filter(k => k !== r?.k).map(k => ligne(artIc(e, k, 40), h(J.nomArt(k)), `${nf(J.stockArt(e, k))} en stock, ${nf(J.prixArt(e, k) * J.TARIFS[r?.p ?? 1].k)} francs`, btn('garnir', `${i}|${k}`, `Mettre ${Math.min(cap, J.stockArt(e, k))}`, 'petit fort'))).join('') || `<p class="vide">Rien en stock.</p>${btn('ouvrir', 'faire', 'Faire du miel', 'fort large')}`}`;
+    return { titre: r ? h(J.nomArt(r.k)) : `Rayon ${+i + 1}`, sous: 'Boutique', retour: 'boutique', html: s };
   },
   // ---------- Les plantes ----------
   plantes(G, id) {
@@ -180,6 +193,35 @@ export const ECRANS = {
     return { titre: h(e.nom), sous: `${J.titre(e)}, village de ${h(e.village)}`, img: G.vig.moi, html: `<div class="chiffres"><div><b>${r === 1 ? '1er' : r + 'e'}</b>rang mondial</div><div><b>${nf(e.renom)}</b>renom</div><div><b>${vues(e)}/36</b>plantes</div><div><b>${Object.keys(e.miels).length}</b>miels créés</div><div><b>${e.nids}</b>nids chassés</div><div><b>${e.concours.gagnes}/6</b>concours</div></div>${btn('ouvrir', 'trophees', `${ic('coupe')} Mes trophées`, 'large')}${btn('perso', '', 'Changer de nom ou de style', 'fort large')}${btn('son', '', G.son.actif ? 'Couper le son' : 'Remettre le son', 'large')}${btn('parties', '', 'Mes parties', 'large')}` };
   },
 };
+export const artIc = (e, k, t = 44) => k[0] === 'm' ? pot(J.couleurMiel(k.slice(2)), t) : k[0] === 'p' ? ic(k.slice(2), t) : `<span class="mini-fl" style="width:${t}px">${fleur(k.slice(2))}</span>`;
+export const enseigne = (c, t = 46) => `<svg class="ens" viewBox="0 0 48 48" width="${t}" height="${t}" aria-hidden="true"><rect x="7" y="20" width="34" height="23" rx="2" fill="#fffaf0" stroke="#17463d" stroke-width="2"/><path d="M4 20l5-13h30l5 13z" fill="${c.c}"/><path d="M14.500 7l-2 13h7.500l1-13zM27 7l1 13h7.500l-2-13z" fill="#fff" opacity=".85"/><rect x="12" y="27" width="9" height="16" fill="${c.c}"/><rect x="26" y="27" width="11" height="9" fill="#9fd0e4" stroke="#17463d" stroke-width="1.200"/></svg>`.replace(/(\d)\.(\d)00/g, '$1.$2');
+// Un atelier : ce qu'il fabrique, en quelle quantité, avec quel miel.
+function fabrique(G, b) {
+  const e = G.e, t = Date.now(), p = PRODUITS.find(q => q.bat === b.type), st = e.prod[p.id]?.n || 0;
+  if (b.lot) { const l = b.lot; return `<div class="bloc cuve">${ic(p.id, 44)}<div><strong>${l.fin <= t ? 'Prêt !' : `${nf(l.n)} ${l.n > 1 ? p.plur : p.nom.toLowerCase()}`}</strong>${l.fin > t ? barre(l.debut, l.fin) : ''}</div>${l.fin <= t ? btn('sortirprod', b.id, `Prendre les ${nf(l.n)}`, 'fort') : hateBtn(e, 'prod:' + b.id, l.fin, t)}</div>`; }
+  const miels = p.miel ? Object.keys(e.miels).filter(c => e.miels[c].n >= p.miel).sort((a, c) => J.prix(e, a) - J.prix(e, c)) : []; if (p.miel && !miels.includes(G.mielDe)) G.mielDe = miels[0]; const cle = p.miel ? G.mielDe : null, mx = J.maxProd(e, p, cle), k = G.fournee = Math.max(1, Math.min(G.fournee || 1, mx));
+  let s = `<div class="bloc"><div class="produit">${ic(p.id, 64)}<div><strong>${p.nom}</strong><span>${st ? `${nf(st)} en stock` : 'Se vend en boutique et sur commande.'}</span></div></div>`;
+  if (p.miel && miels.length) s += `<p class="note">Quel miel ? Plus il est cher, plus le produit l’est aussi.</p><div class="choixpot">${miels.slice(0, 24).map(c => `<button aria-pressed="${c === cle}" data-a="mielde" data-v="${c}">${pot(J.couleurMiel(c), 34)}<span>${h(J.nomMiel(c))}</span><b>${nf(e.miels[c].n)}</b></button>`).join('')}</div>`;
+  if (mx > 1) s += quantite('fournee', k, mx); s += `<div id="calc"><p class="qte">${nf(p.fait * k)} ${p.fait * k > 1 ? p.plur : p.nom.toLowerCase()}</p><p class="couts">${p.cire ? `<span class="cout">${ic('cire', 18)}<i class="${e.cire < p.cire * k ? 'non' : ''}">${p.cire * k} / ${nf(e.cire)}</i></span>` : ''}${p.miel ? `<span class="cout">${pot(cle ? J.couleurMiel(cle) : '#d8d3c4', 20)}${p.miel * k}</span>` : ''}<span class="cout">${ic('temps', 18)}${temps(J.dureeProd(e, p, k))}</span><span class="cout">${ic('francs', 18)}${nf(J.valeurProd(e, p, cle))} pièce</span></p></div>`;
+  const r = p.cire && e.cire < p.cire ? 'Il te manque de la cire' : p.miel && !miels.length ? 'Il te manque du miel' : ''; return s + btn('fabriquer', b.id, r || 'Fabriquer', 'fort large', r) + (r ? `<p class="note">${/cire/.test(r) ? 'Tu gagnes de la cire à chaque mise en pots.' : 'Prépare d’abord un miel.'}</p>${btn('ouvrir', 'faire', 'Faire du miel', 'large')}` : '') + '</div>';
+}
+const prime = p => `<span class="cout">${ic('francs', 18)}${nf(p.francs)}${p.gelee ? ` ${ic('gelee', 18)}${p.gelee}` : ''}${p.renom ? ` <small>+${nf(p.renom)} renom</small>` : ''}</span>`;
+// Il manque des pots : le bon atelier à un geste.
+const manque = (e, k) => { if (k[0] === 'p') { const b = e.bat.find(q => q.type === PR[k.slice(2)].bat); return btn('bat', b?.id, 'Fabriquer', 'petit'); } return btn('mielpour', k, 'Faire ce miel', 'petit'); };
+function vCommandes(G) {
+  const e = G.e, t = Date.now(), c = e.cmd; let s = '';
+  if (c.offre) { const o = c.offre, q = J.client(o.c); s += `<div class="cmd contrat">${enseigne(q, 56)}<div><strong>${q.nom} te propose un contrat</strong><p>${artIc(e, o.k, 26)} ${o.n} ${h(J.nomArt(o.k, o.n))} par jour, pendant ${o.total} jours</p><p>${prime(o.prime)} par livraison, puis ${prime(o.bonus)}</p></div><div class="rang">${btn('refuser', '', 'Non merci', 'petit')}${btn('signer', '', 'Signer', 'fort')}</div></div>`; }
+  if (c.contrat) { const o = c.contrat, q = J.client(o.c), ouv = J.contratOuvert(o, t), st = J.stockLiv(e, o.k); s += `<div class="cmd contrat">${enseigne(q, 56)}<div><strong>Contrat : ${q.nom}</strong><div class="jours">${Array.from({ length: o.total }, (_, i) => `<i class="${i < o.fait ? 'ok' : ''}"></i>`).join('')}</div><p>${artIc(e, o.k, 26)} <b class="${st < o.n && ouv ? 'non' : ''}">${Math.min(st, o.n)}/${o.n}</b> ${h(J.nomArt(o.k, o.n))}</p><p class="petit">${ouv ? `À livrer avant ${temps((o.fin - t) / 1000)}` : `Livré. La suite dans ${temps((o.fin - 86400000 - t) / 1000)}`}. À la fin : ${prime(o.bonus)}</p></div>${ouv ? `<div class="rang">${st < o.n ? manque(e, o.k) : ''}${btn('livrercontrat', '', `Livrer ${prime({ francs: o.prime.francs })}`, 'fort', st < o.n)}</div>` : ''}</div>`; }
+  s += c.l.slice().sort((a, b) => J.peutLivrer(e, b) - J.peutLivrer(e, a) || a.fin - b.fin).map(o => { const q = J.client(o.c), st = J.stockLiv(e, o.k), f = (c.faites[o.c] || 0) % 3; return `<div class="cmd">${enseigne(q)}<div><strong>${q.nom}</strong><p class="petit">« ${q.mot} »</p><p class="veut">${artIc(e, o.k, 34)}<span>${h(J.nomArt(o.k, o.n))}</span><b class="${st < o.n ? 'non' : 'bien'}">${Math.min(st, o.n)}/${o.n}</b></p><p class="petit">${ic('temps', 16)} ${temps((o.fin - t) / 1000)} <span class="coeurs" title="3 livraisons ouvrent un contrat">${[0, 1, 2].map(i => `<i class="${i < f ? 'ok' : ''}">♥</i>`).join('')}</span></p></div><div class="rang">${btn('passer', o.id, 'Passer', 'petit')}${st < o.n ? manque(e, o.k) : ''}${btn('livrercmd', o.id, `Livrer ${prime({ francs: o.prime.francs, gelee: o.prime.gelee })}`, 'fort', st < o.n)}</div></div>`; }).join('');
+  if (c.l.length < J.CMD_MAX) s += `<p class="note">Prochaine commande dans ${temps(Math.max(5, (c.pro - t) / 1000))} environ.</p>`; return s + '<p class="note">Trois livraisons au même client ouvrent un contrat bien payé.</p>';
+}
+function vBoutique(G) {
+  const e = G.e, N = J.nivBoutique(e), S = e.shop, a = J.affluence(e), cap = J.capRayon(N); let s = '';
+  s += `<div class="caisse"><div>${ic('sac', 40)}<div><b>${nf(S.caisse)} francs</b><span>${a ? `Environ ${Math.max(1, Math.round(a * 60))} ventes par heure` : 'Rayons vides : aucun client.'}</span></div></div>${btn('caisse', '', 'Encaisser', 'fort', S.caisse < 1)}</div>`;
+  s += `<div class="rayons">${Array.from({ length: J.nbRayons(N) }, (_, i) => { const r = S.ray[i]; return `<button class="rayon ${r?.n ? '' : 'vide'}" data-a="ouvrir" data-v="rayon:${i}">${r ? `${artIc(e, r.k, 46)}<strong>${h(J.nomArt(r.k))}</strong><span class="jau"><i style="transform:scaleX(${r.n / cap})"></i><b>${r.n}/${cap}</b></span><em>${ic('francs', 16)}${nf(J.prixArt(e, r.k) * J.TARIFS[r.p].k)}</em>` : '<b class="plus">+</b><strong>Rayon vide</strong>'}</button>`; }).join('')}</div>${J.articles(e).length ? btn('toutgarnir', '', 'Remplir tous les rayons', 'large') : btn('ouvrir', 'faire', 'Faire du miel', 'fort large')}`;
+  const ch = J.charme(e); s += `<h3>Décorer <small>clients +${ch} %</small></h3><div class="decos">${DECOS.map(d => { const ok = S.deco[d.id], tr = N < d.niv; return `<div class="deco ${ok ? 'ok' : ''}"><strong>${d.nom}</strong><span>Clients +${d.charme} %</span>${ok ? '<em>Installé</em>' : tr ? `<em>Boutique niv. ${d.niv}</em>` : btn('decorer', d.id, cout(e, { francs: d.francs }), 'petit', e.res.francs < d.francs)}</div>`; }).join('')}</div>`;
+  const b = e.bat.find(q => q.type === 'marche'); return s + `<div class="rang">${btn('entrerdans', 'marche', 'Entrer', '')}${btn('bat', b.id, 'Agrandir', '')}</div>`;
+}
 // Choisir une quantité : glisser, ou toucher moins, plus et Max.
 const quantite = (k, v, max) => `<div class="quant">${btn('quant', k + ':-', '−', '', v <= 1)}<input type="range" min="1" max="${max}" value="${v}" data-q="${k}" aria-label="Quantité">${btn('quant', k + ':+', '+', '', v >= max)}${btn('quant', k + ':max', 'Max', '', v >= max)}</div>`;
 function conseil(G) {

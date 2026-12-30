@@ -64,7 +64,11 @@ export const BATS = {
   jardin: { nom: 'Jardin', quoi: 'Fait pousser ta fleur toute l’année et nourrit les ruches voisines.', l: 2, nb: [0, 1, 1, 2, 2, 3, 3, 4], cout: { francs: 110, bois: 40 }, k: 2, t: .8 },
   carriere: { nom: 'Carrière', quoi: 'Produit de la pierre.', l: 2, nb: [0, 0, 1, 1, 1, 1, 2, 2], cout: { francs: 220, bois: 120 }, k: 2, t: .9 },
   atelier: { nom: 'Atelier', quoi: 'Améliore ton équipement.', l: 2, nb: [0, 0, 1, 1, 1, 1, 1, 1], cout: { francs: 260, bois: 140 }, k: 2.1, t: 1 },
-  marche: { nom: 'Marché', quoi: 'Augmente le prix de tes miels.', l: 2, nb: [0, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 150, bois: 70 }, k: 2.1, t: .9 },
+  marche: { nom: 'Boutique', quoi: 'Des clients y achètent tes produits, même quand tu n’es pas là.', l: 2, nb: [0, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 150, bois: 70 }, k: 2.1, t: .9 },
+  ciergerie: { nom: 'Ciergerie', quoi: 'Transforme la cire en bougies.', l: 2, nb: [0, 0, 1, 1, 1, 1, 1, 1], cout: { francs: 240, bois: 120 }, k: 2.05, t: .9 },
+  fournil: { nom: 'Fournil', quoi: 'Cuit des pains d’épices avec ton miel.', l: 2, nb: [0, 0, 0, 1, 1, 1, 1, 1], cout: { francs: 700, bois: 300 }, k: 1.95, t: .9 },
+  chai: { nom: 'Chai à hydromel', quoi: 'Ton miel y devient hydromel. C’est long, mais ça vaut cher.', l: 2, nb: [0, 0, 0, 0, 1, 1, 1, 1], cout: { francs: 1500, bois: 600, pierre: 200 }, k: 1.9, t: .95 },
+  savonnerie: { nom: 'Savonnerie', quoi: 'Crèmes et savons à la cire et au miel.', l: 2, nb: [0, 0, 0, 0, 0, 1, 1, 1], cout: { francs: 3000, bois: 1000, pierre: 500 }, k: 1.85, t: .95 },
   ouvrier: { nom: 'Logis de stagiaire', quoi: 'Loge un deuxième stagiaire : deux chantiers à la fois.', l: 1, nb: [0, 0, 0, 0, 1, 1, 1, 1], cout: { francs: 9000, bois: 2500, pierre: 800 }, k: 1, t: 60, max: 1 },
   piege: { nom: 'Harpe à frelons', quoi: 'Protège les ruches voisines des frelons.', l: 1, nb: [0, 1, 2, 2, 3, 3, 4, 5], cout: { francs: 180, bois: 60 }, k: 2, t: .8, max: 1 },
   fontaine: { nom: 'Fontaine', quoi: 'Décor. +15 de renom.', l: 1, nb: [1, 2, 2, 3, 3, 4, 4, 5], cout: { francs: 120 }, k: 1, t: .3, max: 1, decor: 15 },
@@ -72,6 +76,25 @@ export const BATS = {
   lampe: { nom: 'Lanterne', quoi: 'Décor. +5 de renom.', l: 1, nb: [2, 4, 6, 8, 10, 12, 14, 16], cout: { francs: 30, bois: 10 }, k: 1, t: .2, max: 1, decor: 5 },
   statue: { nom: 'Statue d’abeille', quoi: 'Décor. +60 de renom.', l: 1, nb: [0, 0, 1, 1, 1, 2, 2, 3], cout: { francs: 900, pierre: 200 }, k: 1, t: 2, max: 1, decor: 60 },
 };
+// Ce qu'on fabrique avec la cire et le miel. part : ce que vaut le miel dedans.
+export const PRODUITS = [
+  { id: 'bougie', nom: 'Bougie', plur: 'bougies', bat: 'ciergerie', cire: 2, fait: 1, base: 42, t: 30, c: '#f6dc8c' },
+  { id: 'pain', nom: 'Pain d’épices', plur: 'pains d’épices', bat: 'fournil', miel: 1, fait: 2, base: 14, part: .75, t: 45, c: '#a8642c' },
+  { id: 'hydromel', nom: 'Hydromel', plur: 'bouteilles d’hydromel', bat: 'chai', miel: 3, fait: 1, base: 70, part: 5.1, t: 240, c: '#d99a2c' },
+  { id: 'creme', nom: 'Crème au miel', plur: 'crèmes au miel', bat: 'savonnerie', miel: 1, cire: 2, fait: 1, base: 120, part: 1.5, t: 90, c: '#f3e9f4' },
+];
+export const PR = Object.fromEntries(PRODUITS.map(p => [p.id, p]));
+// Ceux qui passent commande. niv : niveau de maison à partir duquel ils te connaissent.
+export const CLIENTS = [
+  { id: 'dubois', nom: 'Épicerie Dubois', mot: 'Mes clients en redemandent.', niv: 1, prod: ['bougie', 'pain'], c: '#4f8a5b' }, { id: 'tilleul', nom: 'Restaurant Le Tilleul', mot: 'C’est pour mon dessert du jour.', niv: 1, prod: ['pain', 'hydromel'], c: '#c9503a' },
+  { id: 'rosalie', nom: 'Salon de thé Rosalie', mot: 'Un nuage de miel dans le thé.', niv: 1, prod: ['pain', 'bougie'], c: '#d86a9a' }, { id: 'port', nom: 'Crêperie du Port', mot: 'La saison démarre fort.', niv: 2, prod: ['hydromel', 'pain'], c: '#3f6fae' },
+  { id: 'chapelle', nom: 'Chapelle des Hauts', mot: 'Les soirées sont sombres là-haut.', niv: 3, prod: ['bougie'], c: '#7d5fb0' }, { id: 'cimes', nom: 'Hôtel des Cimes', mot: 'Pour le petit déjeuner des clients.', niv: 3, prod: ['creme', 'hydromel', 'bougie'], c: '#17463d' },
+  { id: 'taverne', nom: 'Taverne du Marais', mot: 'La soif n’attend pas.', niv: 5, prod: ['hydromel'], c: '#8a5a34' }, { id: 'spa', nom: 'Bains de la Côte', mot: 'Nos soins sont complets ce mois-ci.', niv: 6, prod: ['creme', 'bougie'], c: '#4b9aa0' },
+];
+export const DECOS = [
+  { id: 'plante', nom: 'Plantes vertes', niv: 1, francs: 250, charme: 10 }, { id: 'guirlande', nom: 'Guirlande de fanions', niv: 2, francs: 900, charme: 10 }, { id: 'tapis', nom: 'Grand tapis', niv: 3, francs: 2500, charme: 15 },
+  { id: 'enseigne', nom: 'Enseigne dorée', niv: 4, francs: 7000, charme: 15 }, { id: 'lustre', nom: 'Lustre en laiton', niv: 5, francs: 18000, charme: 20 }, { id: 'statue', nom: 'Abeille d’or', niv: 6, francs: 45000, charme: 30 },
+];
 export const NIVEAU_MAX = 8;
 export const DUREES = [10, 90, 480, 2400, 9000, 21600, 36000, 57600]; // secondes, du niveau 1 au niveau 8
 export const EQUIP = {

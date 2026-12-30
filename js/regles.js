@@ -1,6 +1,8 @@
 // Règles du jeu. Aucun affichage : tout se teste sans navigateur. Le temps est celui de l'horloge, en millisecondes.
 import { REGIONS, REG, PLANTES, PL, ACC, BATS, DUREES, NIVEAU_MAX, EQUIP, CONCOURS, VILLES, RIVAUX, SAISONS, STAGIAIRES } from './contenu.js';
-export const VERSION = 11, CASE = 4, BORD = 9;
+import { debutCommerce, avancerBoutique, avancerCommandes } from './commerce.js';
+export * from './commerce.js';
+export const VERSION = 12, CASE = 4, BORD = 9;
 const oui = (texte = '', plus) => ({ ok: true, texte, ...plus }), non = texte => ({ ok: false, texte });
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 export const LOOK = { sexe: 0, corps: 1, peau: 1, yeux: 3, coiffure: 0, cheveux: 1, barbe: 0, chapeau: 2, tenue: 0, c1: 0, c2: 3, acc: 0 };
@@ -10,7 +12,7 @@ export function nouveau(nom = 'Camille', village = 'Bourdonnay', look = LOOK, t 
     fleurs: {}, vues: {}, miels: {}, renom: 0, prochain: 10, lots: [],
     bat: [{ id: 1, type: 'maison', niv: 1, x: -1, z: -5, maj: t }, { id: 2, type: 'ruche', niv: 1, x: 3, z: 0, maj: t - 150000 }, { id: 3, type: 'miellerie', niv: 1, x: -5, z: 0, maj: t }, { id: 4, type: 'entrepot', niv: 1, x: 3, z: -5, maj: t }],
     regions: Object.fromEntries(REGIONS.map(r => [r.id, { vue: r.id === 'vallee', niv: 0, maj: 0, nid: { pv: pvNid(r), renait: 0 }, coffres: 0, lieu: false, demande: 0 }])),
-    villes: {}, equip: { bottes: 1, besace: 1, enfumoir: 1, combi: 1 }, equipFin: null, concours: { gagnes: 0, cours: null }, quete: 0, pris: {}, vendu: 0, nids: 0, pas: 0, pos: null, an: 0, coupes: 0, mines: 0, vu: {}, equipe: [], attente: [], frelons: [], prochainNid: 0 };
+    villes: {}, equip: { bottes: 1, besace: 1, enfumoir: 1, combi: 1 }, equipFin: null, concours: { gagnes: 0, cours: null }, quete: 0, pris: {}, vendu: 0, nids: 0, pas: 0, pos: null, an: 0, coupes: 0, mines: 0, vu: {}, equipe: [], attente: [], frelons: [], prochainNid: 0, ...debutCommerce(t) };
 }
 export function hasard(e) { e.graine = (e.graine + 0x6D2B79F5) | 0; let t = e.graine; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 
@@ -129,7 +131,7 @@ export function peutMiel(e, pl) {
 }
 export function preparer(e, pl, t, k = 1) { const r = peutMiel(e, pl); if (r) return non(r); const cle = cleMiel(pl); k = borne(Math.floor(k) || 1, 1, maxMiel(e, pl)); for (const p of pl) e.fleurs[p] -= FLEURS * k; e.res.nectar -= nectarMiel(e, cle) * k; const l = { id: e.prochain++, cle, n: nbPots(e) * k, debut: t, fin: t + dureeMiel(e, cle, k) * 1000 }; e.lots.push(l); return oui('', { l }); }
 export function sortir(e, l, t) { // mettre en pots
-  if (l.fin > t) return non(''); e.lots = e.lots.filter(q => q !== l); const neuf = !e.miels[l.cle]; const m = e.miels[l.cle] ||= { n: 0, t }; m.n += l.n; if (neuf) e.renom += Math.round(valeur(l.cle) * .5); return oui('', { neuf, cle: l.cle, n: l.n });
+  if (l.fin > t) return non(''); e.lots = e.lots.filter(q => q !== l); const neuf = !e.miels[l.cle]; const m = e.miels[l.cle] ||= { n: 0, t }; m.n += l.n; e.cire += Math.ceil(l.n / 3); if (neuf) e.renom += Math.round(valeur(l.cle) * .5); return oui('', { neuf, cle: l.cle, n: l.n });
 }
 export function vendre(e, cle, n, t = Date.now()) { const m = e.miels[cle]; n = Math.min(n, m?.n || 0); if (!n) return non(''); const f = gainVente(e, cle, n, t); m.v = lasse(m, t) + n; m.tv = t; m.n -= n; e.res.francs += f; e.vendu += f; return oui(`+${f} francs`, { f }); }
 
@@ -234,14 +236,18 @@ export function avancer(e, t) {
   for (const id in e.villes) { const v = e.villes[id]; if (v.finNiv && v.finNiv <= t) { v.finNiv = 0; v.niv++; e.renom += 200 * v.niv; ev.push({ t: 'ville', id }); } }
   if (e.equipFin && e.equipFin.fin <= t) { const k = e.equipFin.k; e.equip[k]++; e.equipFin = null; ev.push({ t: 'equip', k }); }
   for (const k in e.pris) if (e.pris[k] !== null && e.pris[k] !== Infinity && e.pris[k] <= t) delete e.pris[k];
+  { const n = avancerBoutique(e, t); if (n) ev.push({ t: 'vente', n }); avancerCommandes(e, t, ev); }
   e.t = t; return ev;
 }
 function suivants(e, t) { while (e.attente.length && chantiers(e).length < ouvriers(e)) { const b = e.bat.find(q => q.id === e.attente[0]); e.attente.shift(); if (b) lancer(e, b, t); } }
 // JSON ne connaît pas l'infini : les coffres ouverts reviennent en null.
-export function relire(s) { const e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); return e.version === VERSION ? e : null; }
+export function relire(s) { const e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); if (e.version === 11) commerce(e); return e.version === VERSION ? e : null; }
+// Version 12 : boutique, commandes et produits. Les missions ajoutées au milieu du chemin décalent les suivantes.
+const AVANT12 = ['fleur', 'nectar', 'miel1', 'stock', 'vendre', 'vue', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'trophee', 'foret', 'couper', 'maison2', 'stagiaire', 'scierie', 'nid', 'piege', 'rucher1', 'miels6', 'foire', 'maison3', 'equip', 'regions3', 'miner', 'plantes15', 'national', 'comptoir', 'ile', 'maison5', 'stagiaire2', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
+function commerce(e) { e.version = 12; const q = AVANT12[e.quete]; e.quete = q ? RANGQ[q] : QUETES.length; Object.assign(e, debutCommerce(e.t), { cire: 30 }); if (passe(e, 'piege')) e.neuf12 = 1; }
 // L'île a grandi, l'année a des saisons, et de nouvelles missions se sont glissées dans le chemin.
 function migrer(e) {
-  e.version = 11; e.an = 0; e.coupes = 0; e.mines = 0; e.vu = {}; for (const k in e.pris) if (e.pris[k] !== Infinity) delete e.pris[k];
+  e.version = 12; Object.assign(e, debutCommerce(e.t), { cire: 30 }); e.an = 0; e.coupes = 0; e.mines = 0; e.vu = {}; for (const k in e.pris) if (e.pris[k] !== Infinity) delete e.pris[k];
   if (e.pos && Math.hypot(e.pos[0], e.pos[1]) > 60) e.pos = null; const id = ANCIENNES[e.quete]; e.quete = id ? QUETES.findIndex(q => q.id === id) : QUETES.length; if (e.quete > QUETES.findIndex(q => q.id === 'foret')) e.an = e.t; e.equipe = []; e.attente = []; e.frelons = []; e.prochainNid = 0;
   if (passe(e, 'stagiaire')) { engager(e, 0); if (e.bat.some(b => b.type === 'ouvrier')) engager(e, 1); } if (e.nids) e.prochainNid = e.t + 900000; e.nouveautes = 1;
 }
@@ -270,11 +276,15 @@ export const QUETES = [
   Q('scierie', 'Construis une scierie', 'Un bûcheron y coupera du bois pour toi, même jeu fermé.', e => nivType(e, 'scierie'), 1, { francs: 100 }, { onglet: 'batir' }),
   Q('nid', 'Chasse un nid de frelons', 'Attrape la reine avec ton filet.', e => e.nids, 1, { francs: 150 }, { nid: 'foret' }),
   Q('piege', 'Pose une harpe à frelons', 'Tout près de tes ruches : elle les protège.', e => nivType(e, 'piege'), 1, { gelee: 3 }, { onglet: 'batir' }),
+  Q('boutique', 'Ouvre ta boutique', 'Elle vend pour toi, même jeu fermé.', e => nivType(e, 'marche'), 1, { francs: 80 }, { onglet: 'batir' }),
+  Q('rayon', 'Remplis ta boutique', 'Mets des pots en rayon.', e => e.shop.mis || 0, 1, { gelee: 2 }, { ecran: 'boutique' }),
   Q('rucher1', 'Fonde un rucher en région', 'Il te rapporte de l’argent tout le temps.', e => ruchers(e) + (Object.values(e.regions).some(r => r.fin) ? 1 : 0), 1, { gelee: 4, bois: 60 }, { onglet: 'carte' }),
   Q('miels6', 'Crée 6 miels différents', 'Essaie de nouveaux mélanges.', e => nb(e.miels), 6, { francs: 300 }, { bat: 'miellerie' }),
+  Q('commande', 'Livre une commande', 'Des clients de la région te demandent des miels précis.', e => e.cmd.livrees, 1, { gelee: 3 }, { ecran: 'commandes' }),
   Q('foire', 'Gagne la Foire de la région', 'Il faut des fleurs plus rares.', e => e.concours.gagnes, 2, { gelee: 6 }, { onglet: 'monde' }),
   Q('maison3', 'Maison niveau 3', 'Atelier et carrière t’attendent.', e => nivMaison(e), 3, { francs: 400, bois: 100 }, { bat: 'maison' }),
   Q('equip', 'Améliore ton équipement', 'À l’atelier : bottes, besace, enfumoir ou combinaison.', e => Math.max(...Object.values(e.equip)) + (e.equipFin ? 1 : 0), 2, { gelee: 5 }, { onglet: 'batir' }),
+  Q('bougie', 'Fabrique des bougies', 'Bâtis une ciergerie. La cire vient de ton miel.', e => e.faits, 1, { gelee: 5 }, { onglet: 'batir' }),
   Q('regions3', 'Découvre 3 régions', 'Chacune a ses propres plantes.', e => regs(e), 3, { francs: 600, gelee: 5 }, { region: true }),
   Q('miner', 'Casse 3 filons de pierre', 'Ils brillent dans les Hauts Sommets.', e => e.mines, 3, { gelee: 5 }, { tas: 'pierre' }),
   Q('plantes15', 'Trouve 15 plantes', 'Certaines ne fleurissent qu’à une saison.', e => nb(e.vues), 15, { francs: 800, gelee: 6 }, { plante: true }),
