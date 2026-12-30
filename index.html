@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le Grand Rucher</title>
+<meta name="claude:search" content="Jeu d'aventure et de gestion en monde ouvert, en 3D et en français. On crée son personnage, on explore une île de sept régions, on cueille 36 plantes pour inventer des miels, on bâtit et améliore son village en temps réel, on dirige sa vue du village façon jeu de stratégie, on chasse les frelons asiatiques et on gagne les concours pour devenir le meilleur apiculteur du monde. Beekeeping open world, village builder, tycoon game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#17463d">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Young+Serif&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23f5b301'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="scene"><canvas id="ile" aria-label="L’île, vue en trois dimensions"></canvas><div id="bulles"></div><div id="fleche" hidden><i></i><span></span></div></main>
+<div id="jeu" hidden>
+  <header id="haut">
+    <button id="bmoi" data-a="ouvrir" data-v="moi" aria-label="Mon personnage"><img alt=""><span><b id="nomj"></b><em id="rangj"></em></span></button>
+    <div id="avoirs"></div>
+    <button id="mini" data-a="ouvrir" data-v="carte" aria-label="Ouvrir la carte"><canvas width="184" height="184"></canvas></button>
+  </header>
+  <button id="mission" data-a="mission" aria-live="polite"></button>
+  <button id="saison" data-a="ouvrir" data-v="saisons" hidden></button>
+  <button id="mode" data-a="mode"></button>
+  <button id="rentrer" data-a="voyage" data-v="vallee" hidden>Rentrer</button>
+  <div id="coups" hidden></div>
+  <div id="chasse" hidden></div>
+  <div id="aide" hidden></div>
+  <div id="manche" aria-hidden="true"><i></i></div>
+  <button id="agir" hidden></button>
+  <nav id="bas"></nav>
+  <section id="barrebat" hidden></section>
+</div>
+<div id="lieu" aria-live="polite"></div>
+<div id="annonces" aria-live="polite"></div>
+<aside id="feuille" hidden><div id="ftete"></div><div id="fcorps"></div></aside>
+<section id="createur" hidden><h2>Ton personnage</h2><div id="ccorps"></div></section>
+<div id="voile" hidden><section id="carton" role="dialog" aria-modal="true"></section></div>
+<section id="titre"><div><h1>Le Grand Rucher</h1><p id="attente">L’île se réveille…</p><div id="entree" hidden></div></div></section>
+<section id="parties" hidden></section>
+<div id="noir"></div>
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>

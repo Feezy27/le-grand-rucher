@@ -1,0 +1,199 @@
+// Les écrans du jeu : du texte court, un seul bouton principal par écran.
+import { TAILLES } from './chasse.js';
+import * as J from './regles.js';
+import { REGIONS, REG, PLANTES, PL, ACCORDS, ACC, BATS, EQUIP, CONCOURS, VILLES, RIVAUX, SAISONS, STAGIAIRES, MENTOR } from './contenu.js';
+import { TAILLE, DEMI } from './terrain.js';
+import { h, nf, temps, ic, cout, gain, barre, pot, fleur, etoiles, RARE, btn, vues } from './commun.js';
+import { PEAUX, POILS, TEINTES, YEUX, CHOIX, CONDITIONS, ORDRE } from './perso.js';
+import { continents } from './continents.js';
+
+const segs = (a, v, l) => `<div class="segs" role="tablist">${l.map(([k, t]) => `<button role="tab" aria-selected="${k === v}" data-a="${a}" data-v="${k}">${t}</button>`).join('')}</div>`;
+const ligne = (g, t, d, o = '', cl = '') => `<div class="ligne ${cl}">${g}<div><strong>${t}</strong>${d ? `<span>${d}</span>` : ''}</div>${o}</div>`;
+export const hateBtn = (e, quoi, fin, t) => btn('hater', quoi, `Finir&nbsp;: <b data-prix="${fin}">${J.prixHate(fin - t)}</b>${ic('gelee', 18)}`, 'gel');
+const faux = (type, niv) => ({ bat: [{ type, niv }], res: {} });
+// Ce que le niveau change, en quelques mots.
+export function effet(e, b, niv) {
+  const n = x => x < 10 ? x.toFixed(1).replace('.', ',').replace(',0', '') : nf(x);
+  switch (b.type) {
+    case 'ruche': case 'scierie': case 'carriere': return `${n(J.debit(e, b, niv))} ${J.NOMRES[J.PRODUIT[b.type]]} par minute`;
+    case 'entrepot': return `${nf(J.capacite(faux('entrepot', niv)))} de chaque`;
+    case 'miellerie': { const f = faux('miellerie', niv), c = J.nbCuves(f); return `${c} cuve${c > 1 ? 's' : ''}, ${J.nbPots(f)} pots par cuve`; }
+    case 'marche': return `Miels vendus +${6 * niv} %`;
+    case 'atelier': return `Équipement jusqu’au niveau ${Math.min(J.EQ_MAX, niv + 1)}`;
+    case 'jardin': return `${n(J.debit(e, b, niv) * 60)} fleurs par heure`;
+    default: return '';
+  }
+}
+const nouveautes = niv => Object.entries(BATS).filter(([k, b]) => k !== 'maison' && b.nb[niv - 1] > (b.nb[niv - 2] || 0)).map(([k, b]) => ({ k, b, n: b.nb[niv - 1] - (b.nb[niv - 2] || 0) }));
+
+export const ECRANS = {
+  // ---------- Un bâtiment ----------
+  bat(G, id) {
+    const e = G.e, t = Date.now(), b = e.bat.find(q => q.id === +id); if (!b) return null; const B = BATS[b.type], max = b.niv >= (B.max || J.NIVEAU_MAX); let s = '';
+    if (b.fin) s += `<div class="bloc"><p class="gros">${b.niv ? `Travaux vers le niveau ${b.niv + 1}` : 'En construction'}</p>${barre(b.debut, b.fin)}${hateBtn(e, 'bat:' + b.id, b.fin, t)}</div>`;
+    if (J.enFile(e, b) >= 0) s += `<div class="bloc"><p class="gros">Dans la file, n° ${J.enFile(e, b) + 1}</p>${btn('annuler', b.id, 'Annuler et reprendre mes ressources', 'large')}</div>`;
+    if (['maison', 'entrepot', 'miellerie'].includes(b.type) && b.niv) s += btn('entrerdans', b.type, 'Entrer', 'fort large'); if (b.type === 'ruche' && b.att) s += `<p class="raison">${ic('frelon', 22)} Des frelons l’attaquent : elle produit peu.</p>${btn('pister', b.att - 1, 'Trouver leur nid', 'fort large')}`;
+    const p = J.enAttente(e, b, t); if (J.debit(e, b) && !(b.fin && !b.niv)) s += btn('recolter', b.id, p ? `Récolter ${b.type === 'jardin' ? ic('fleur') : ic(J.PRODUIT[b.type])} ${nf(p)}` : 'Rien à récolter', p ? 'fort large' : 'large', p ? '' : 'x');
+    if (b.niv && b.type === 'miellerie') s += btn('ouvrir', 'faire', 'Faire du miel', 'large') + cuves(G);
+    if (b.niv && b.type === 'atelier') s += btn('ouvrir', 'equip', 'Améliorer mon équipement', 'fort large');
+    if (b.niv && b.type === 'marche') s += btn('ouvrir', 'miels', 'Vendre mes miels', 'fort large');
+    if (b.type === 'jardin' && b.niv) s += `<h3>Fleur cultivée</h3><div class="choixfl">${Object.keys(e.vues).map(k => `<button class="fl" aria-pressed="${b.pl === k}" data-a="semer" data-v="${b.id}:${k}">${fleur(k)}<span>${PL[k].nom}</span></button>`).join('')}</div>`;
+    if (b.type === 'ruche' && b.niv) { const v = Math.round(J.bonusRuche(e, b) * 100); s += `<p class="note">${v ? `Fleurs voisines : nectar +${v} %` : 'Près d’un jardin, elle produit 25 % de plus.'}</p>`; }
+    if (!b.fin && J.enFile(e, b) < 0 && !max) {
+      const n = b.niv + 1, c = J.cout(b.type, n), r = J.peutAmeliorer(e, b), nv = b.type === 'maison' ? nouveautes(n) : null;
+      s += `<div class="bloc"><h3>Niveau ${n}</h3>${nv ? `<p>Débloque</p><div class="vigs">${nv.map(x => `<span><img src="${G.vig[x.k] || ''}" alt="">${x.b.nom}${x.n > 1 ? ' ×' + x.n : ''}</span>`).join('')}</div>` : `<p class="avant">${effet(e, b, b.niv)}<em>${effet(e, b, n)}</em></p>`}
+      <p class="couts">${cout(e, c)}<span class="cout">${ic('temps', 18)}${temps(J.duree(b.type, n) * J.vitesseTravaux(e))}</span></p>${btn('ameliorer', b.id, J.chantiers(e).length >= J.ouvriers(e) ? 'Mettre dans la file' : 'Améliorer', r ? 'large' : 'fort large', r)}${r ? raison(e, r, c) : ''}</div>`;
+    } else if (max && !B.decor && b.type !== 'ouvrier') s += `<p class="fini">Niveau maximum : ${effet(e, b, b.niv)}</p>`;
+    s += `<div class="rang">${btn('deplacer', b.id, 'Déplacer', 'petit')}</div>`;
+    return { titre: B.nom, sous: B.decor || B.max === 1 ? B.quoi : `Niveau ${b.niv}. ${B.quoi}`, img: G.vig[b.type], html: s };
+  },
+  // ---------- L'équipe et les travaux ----------
+  equipe(G) {
+    const e = G.e, t = Date.now(), l = J.chantiers(e), n = J.ouvriers(e), choix = J.aEngager(e); let s = '';
+    if (choix) return { titre: e.equipe.length ? 'Un deuxième stagiaire' : 'Choisis ton stagiaire', sous: 'Il s’occupera de tes chantiers.', html: `<div class="perso4">${STAGIAIRES.map((x, i) => e.equipe.some(q => q.i === i) ? '' : `<button class="stag" data-a="engager" data-v="${i}"><img src="${G.vig['s' + i]}" alt=""><strong>${x.nom}</strong><span>${x.mot}</span></button>`).join('')}</div>` };
+    const qui = (img, nom, niv, b, plus) => `<div class="ligne membre"><img src="${img}" alt=""><div><strong>${nom}${niv}</strong>${b ? `<span>${BATS[b.type].nom}${BATS[b.type].max === 1 ? '' : `, niveau ${b.niv + 1}`}</span>${barre(b.debut, b.fin)}` : `<span class="bien">${plus}</span>`}</div>${b ? hateBtn(e, 'bat:' + b.id, b.fin, t) : ''}</div>`;
+    if (!e.equipe.length) s += qui(G.vig.mentor, MENTOR.nom, ' <small>ton mentor</small>', l[0], 'Libre. Lance une amélioration !'); e.equipe.forEach((x, i) => { const k = J.niveauStage(x), suiv = J.NIV_STAGE[k]; s += qui(G.vig['s' + x.i], STAGIAIRES[x.i].nom, ` <small>niveau ${k}</small>`, l[i], 'Libre. Lance une amélioration !') + (suiv ? `<div class="mini-xp" title="Expérience"><i style="width:${(x.xp - J.NIV_STAGE[k - 1]) / (suiv - J.NIV_STAGE[k - 1]) * 100}%"></i><b>${x.xp}/${suiv} chantiers</b></div>` : ''); });
+    s += `<p class="note">${e.equipe.length ? `Ton équipe travaille ${Math.round((1 - J.vitesseTravaux(e)) * 100)} % plus vite grâce à son expérience.` : 'Bientôt, tu formeras ton propre stagiaire.'}</p>`; if (e.equipe.length === 1) s += `<p class="note">Un 2e stagiaire arrive avec la maison niveau 5.</p>`;
+    s += `<h3>File de travaux <small>${e.attente.length}/${J.fileMax(e)}</small></h3>${e.attente.length ? e.attente.map((id, i) => { const b = e.bat.find(q => q.id === id); return ligne(`<img class="vi" src="${G.vig[b.type]}" alt="">`, `${i + 1}. ${BATS[b.type].nom}`, `Niveau ${b.niv + 1}, ${temps(J.duree(b.type, b.niv + 1) * J.vitesseTravaux(e))}`, btn('annuler', b.id, 'Annuler', 'petit')); }).join('') : '<p class="note">Remplis-la avant de quitter : tout avance même jeu fermé.</p>'}`;
+    const p = e.bat.filter(b => !J.peutAmeliorer(e, b)).sort((a, b) => J.duree(b.type, b.niv + 1) - J.duree(a.type, a.niv + 1)).slice(0, 6); if (p.length) s += `<h3>Prêt à améliorer</h3>${p.map(b => ligne(`<img class="vi" src="${G.vig[b.type]}" alt="">`, `${BATS[b.type].nom} <small>niveau ${b.niv + 1}</small>`, `${cout(e, J.cout(b.type, b.niv + 1))} ${ic('temps', 16)} ${temps(J.duree(b.type, b.niv + 1) * J.vitesseTravaux(e))}`, btn('ameliorer', b.id, l.length >= n ? 'Ajouter' : 'Lancer', 'petit fort'))).join('')}`;
+    for (const k in e.regions) { const r = e.regions[k]; if (r.fin) s += `<div class="bloc"><p class="gros">Rucher : ${REG[k].nom}, niveau ${r.niv + 1}</p>${barre(r.debut, r.fin)}${hateBtn(e, 'reg:' + k, r.fin, t)}</div>`; }
+    for (const k in e.villes) { const v = e.villes[k]; if (v.finNiv) s += `<div class="bloc"><p class="gros">Comptoir : ${VILLES.find(q => q.id === k).nom}</p>${barre(v.debutNiv, v.finNiv)}${hateBtn(e, 'ville:' + k, v.finNiv, t)}</div>`; }
+    return { titre: 'Équipe et travaux', sous: `${Math.min(n, l.length)} chantier${l.length > 1 ? 's' : ''} sur ${n}`, html: s };
+  },
+  // ---------- D'où vient chaque ressource ----------
+  ressources(G, k) {
+    const e = G.e, t = Date.now(), cap = J.capacite(e), n = k === 'gelee' ? e.gelee : e.res[k], prod = type => e.bat.filter(b => b.type === type && b.niv), R = {
+      francs: ['Francs', 'Vends ton miel, gagne des concours.', 'Bâtir et améliorer.', btn('ouvrir', 'miels', 'Vendre mes miels', 'fort large')],
+      nectar: ['Nectar', 'Tes ruches le produisent. Plus au printemps, peu en hiver.', 'Faire du miel, avec des fleurs.', btn('nectar', '', 'Récolter mes ruches', 'fort large')],
+      bois: ['Bois', 'Dans la Grande Forêt : arbres marqués d’une croix blanche. Puis avec ta scierie.', 'Tous les bâtiments.', btn('guider', 'tas:bois', 'Me guider vers du bois', 'fort large')],
+      pierre: ['Pierre', 'Dans les Hauts Sommets et la Lande : filons brillants. Puis avec ta carrière.', 'Tout bâtiment à partir du niveau 4.', btn('guider', 'tas:pierre', 'Me guider vers de la pierre', 'fort large')],
+      gelee: ['Gelée royale', 'Nouvelles plantes, coffres, essaims, frelons, concours.', 'Finir un chantier tout de suite, dormir jusqu’à la saison suivante.', '']
+    }[k]; if (!R) return null; const ty = { nectar: 'ruche', bois: 'scierie', pierre: 'carriere' }[k], l = ty ? prod(ty) : [], d = l.reduce((a, b) => a + J.debit(e, b), 0) * (k === 'nectar' ? J.saison(e, t).s.nectar : 1);
+    return { titre: `${ic(k, 30)} ${R[0]}`, sous: ty ? `${nf(n)} sur ${nf(cap)} dans l’entrepôt` : `Tu en as ${nf(n)}`, html: `<div class="d-ou"><div><b>D’où ça vient</b><p>${R[1]}</p></div><div><b>À quoi ça sert</b><p>${R[2]}</p></div></div>${ty ? `<p class="gros centre">${d ? `${ic(k)} ${d < 10 ? d.toFixed(1).replace('.', ',') : nf(d)} par minute` : k === 'nectar' ? '' : `Aucune ${BATS[ty].nom.toLowerCase()} pour l’instant`}</p>` : ''}${R[3]}${ty && n >= cap * .85 ? btn('bat', e.bat.find(b => b.type === 'entrepot').id, 'Agrandir l’entrepôt', 'large') : ''}` };
+  },
+  // ---------- Les saisons ----------
+  saisons(G) {
+    const e = G.e, t = Date.now(), x = J.saison(e, t), l = PLANTES.filter(p => e.vues[p.id] && p.s.includes(x.i)), inc = PLANTES.filter(p => !e.vues[p.id] && p.s.includes(x.i) && e.regions[p.reg].vue).length;
+    return { titre: `${ic('s' + x.s.id, 30)} ${x.s.nom}`, sous: e.an ? '' : 'L’année commencera bientôt', html: `<div class="quatre">${SAISONS.map((q, i) => `<span class="${i === x.i ? 'la' : ''}">${ic('s' + q.id, 40)}${q.nom}</span>`).join('')}</div>${e.an ? `${barre(x.fin - J.DUREE_SAISON, x.fin)}<p class="note">avant la saison suivante. Nectar : ${Math.round(x.s.nectar * 100)} %</p>` : ''}<h3>En fleur maintenant</h3>${l.length ? `<div class="choixfl">${l.map(p => `<button class="fl" data-a="ouvrir" data-v="plantes:${p.id}">${fleur(p.id)}<span>${p.nom}</span></button>`).join('')}</div>` : '<p class="note">Aucune de tes plantes.</p>'}${inc ? `<p class="gros centre">Et ${inc} encore inconnue${inc > 1 ? 's' : ''} près de toi !</p>` : ''}${e.an ? btn('dormir', '', `Dormir jusqu’${{ p: 'à l’été', e: 'à l’automne', a: 'à l’hiver', h: 'au printemps' }[x.s.id]} ${J.prixSaison}${ic('gelee', 18)}`, 'large', G.dedans === 'maison' ? '' : 'x') + (G.dedans === 'maison' ? '' : '<p class="note">Il faut être chez toi, près du lit.</p>') : ''}` };
+  },
+  lit(G) { const s = ECRANS.saisons(G); return { ...s, titre: 'Ton lit' }; },
+  // ---------- Les trophées ----------
+  trophees(G) { const e = G.e, g = J.trophees(e); return { titre: 'Mes trophées', sous: `${g.length} sur ${J.TROPHEES.length}`, html: `<div class="troph">${J.TROPHEES.map(x => { const ok = g.includes(x); return `<div class="${ok ? 'ok' : ''}">${ic({ c: 'coupe', nids: 'frelon', herbier: 'fleur', miels: 'nectar', accords: 'nectar', ile: 'aventure', bois: 'bois', riche: 'francs', couronne: 'gelee' }[x.id] || 'coupe', 44)}<strong>${x.nom}</strong><span>${ok ? 'Gagné' : x.comment}</span></div>`; }).join('')}</div>` }; },
+  // ---------- Faire du miel ----------
+  faire(G) {
+    const e = G.e, pl = G.melange ||= [], d = PLANTES.filter(p => e.fleurs[p.id] > 0), cle = pl.length ? J.cleMiel(pl) : '', r = J.peutMiel(e, pl), neuf = cle && !e.miels[cle]; let s = '';
+    for (let i = pl.length - 1; i >= 0; i--) if (!(e.fleurs[pl[i]] > 0)) pl.splice(i, 1);
+    s += `<div class="recette">${[0, 1, 2].map(i => pl[i] ? `<button class="case plein" data-a="melange" data-v="${pl[i]}" aria-label="Retirer ${PL[pl[i]].nom}">${fleur(pl[i])}</button>` : '<span class="case"></span>').join('<b>+</b>')}<b>=</b>${pot(cle ? J.couleurMiel(cle) : '#d8d3c4', 62)}</div>`;
+    const mx = J.maxMiel(e, pl), k = G.cuvee = Math.max(1, Math.min(G.cuvee || 1, mx));
+    s += cle ? `<p class="gros centre">${neuf ? 'Nouveau miel !' : h(J.nomMiel(cle))}</p>${mx > 1 ? quantite('cuvee', k, mx) : ''}<div id="calc"><p class="qte">${nf(J.nbPots(e) * k)} pots</p><p class="couts"><span class="cout">${ic('fleur', 18)}${pl.length > 1 ? `${pl.length} × ` : ''}${J.FLEURS * k}</span><span class="cout">${ic('nectar', 18)}<i class="${e.res.nectar < J.nectarMiel(e, cle) * k ? 'non' : ''}">${nf(J.nectarMiel(e, cle) * k)}</i></span><span class="cout">${ic('temps', 18)}${temps(J.dureeMiel(e, cle, k))}</span><span class="cout">${ic('francs', 18)}${nf(J.prix(e, cle))} le pot</span></p></div>` : `<p class="centre">Choisis une à trois fleurs.</p>`;
+    const nr = e.bat.filter(b => b.type === 'ruche').reduce((a, b) => a + J.enAttente(e, b, Date.now()), 0), peu = /nectar/.test(r) && nr > 0;
+    s += btn('preparer', '', cle && r ? h(r) : 'Préparer', 'fort large', r) + (peu ? btn('nectar', '', `Récolter tes ruches ${ic('nectar')} +${nf(nr)}`, 'fort large') : /nectar/.test(r) ? '<p class="raison">Tes ruches travaillent. Reviens dans un instant.</p>' : '') + cuves(G);
+    s += `<h3>Tes fleurs</h3>` + (d.length ? `<div class="choixfl">${d.map(p => `<button class="fl ${e.fleurs[p.id] < J.FLEURS ? 'peu' : ''}" aria-pressed="${pl.includes(p.id)}" data-a="melange" data-v="${p.id}">${fleur(p.id)}<span>${p.nom}</span><b>${nf(e.fleurs[p.id])}</b></button>`).join('')}</div>` : '<p class="vide">Aucune fleur. Va en cueillir !</p>');
+    return { titre: 'Miellerie', sous: 'Il faut 3 fleurs de chaque sorte.', img: G.vig.miellerie, html: s };
+  },
+  // ---------- Les miels ----------
+  miels(G) {
+    const e = G.e, v = G.vMiels ||= 'stock', l = Object.keys(e.miels).sort((a, b) => !e.miels[a].n - !e.miels[b].n || J.valeur(b) - J.valeur(a)); let s = segs('vMiels', v, [['stock', 'Mes miels'], ['accords', 'Accords secrets']]);
+    if (v === 'stock') {
+      const reste = l.filter(c => e.miels[c].n > 1), total = reste.reduce((q, c) => q + J.gainVente(e, c, e.miels[c].n - 1), 0);
+      s += `<div class="rang">${btn('ouvrir', 'faire', 'Faire du miel', 'fort')}${total ? btn('toutvendre', '', `Vendre tout, garder 1 pot de chaque : ${ic('francs', 18)}${nf(total)}`) : ''}</div>`;
+      s += l.length ? l.map(c => ligne(pot(J.couleurMiel(c)), h(J.nomMiel(c)), `${e.miels[c].n} pot${e.miels[c].n > 1 ? 's' : ''}, note ${J.note(e, c)}${J.cours(e, c) < .8 ? '. <b class="baisse">Prix en baisse</b>' : ''}`, e.miels[c].n ? btn('ouvrir', 'vente:' + c, 'Vendre', 'petit') : '', e.miels[c].n ? '' : 'rien')).join('') : '<p class="vide">Tes miels seront rangés ici.</p>';
+      return { titre: 'Miels', sous: `${l.length} miel${l.length > 1 ? 's' : ''} créé${l.length > 1 ? 's' : ''}`, html: s };
+    }
+    const n = ACCORDS.filter(a => e.miels[a.cle]).length; s += '<p>Certains mélanges valent moitié plus. Un indice : une fleur de chacun.</p>' + ACCORDS.map(a => { const ok = e.miels[a.cle]; return ligne(pot(ok ? J.couleurMiel(a.cle) : '#cfcabb'), ok ? a.nom : '? ? ?', a.pl.map((p, i) => ok || i === 0 && e.vues[p] ? PL[p].nom : '?').join(' + '), ok ? `<span class="fait">Trouvé</span>` : '', ok ? '' : 'rien'); }).join('');
+    return { titre: 'Accords secrets', sous: `${n} trouvé${n > 1 ? 's' : ''} sur ${ACCORDS.length}`, html: s };
+  },
+  vente(G, cle) {
+    const e = G.e, m = e.miels[cle]; if (!m?.n) return ECRANS.miels(G); if (G.venteDe !== cle) { G.venteDe = cle; G.pots = m.n; } const n = G.pots = Math.max(1, Math.min(G.pots || 1, m.n)), t = Date.now(), f = J.gainVente(e, cle, n, t), c = J.cours(e, cle, t), der = f - J.gainVente(e, cle, n - 1, t);
+    return { titre: h(J.nomMiel(cle)), sous: `${nf(m.n)} pot${m.n > 1 ? 's' : ''} en stock`, retour: 'miels', html: `<div class="grande moy">${pot(J.couleurMiel(cle), 96)}</div>${m.n > 1 ? quantite('pots', n, m.n) : ''}<div id="calc"><p class="qte">${nf(n)} pot${n > 1 ? 's' : ''}</p><p class="centre">Premier pot à ${nf(J.prix(e, cle) * c)} francs${n > 1 ? `, dernier à ${nf(der)}` : ''}.</p>${c < .95 ? '<p class="centre baisse">Tu en as vendu beaucoup : le prix remontera avec le temps.</p>' : ''}${btn('vendre', cle, `Vendre pour ${ic('francs', 20)}${nf(f)}`, 'fort large')}</div>` };
+  },
+  // ---------- Les plantes ----------
+  plantes(G, id) {
+    const e = G.e;
+    if (id) { const p = PL[id], ok = e.vues[id]; return { titre: ok ? p.nom : 'Plante inconnue', retour: 'plantes', sous: ok ? `<i>${p.latin}</i>` : '', html: `<div class="grande">${fleur(id, ok ? '' : 'ombre')}</div><p class="centre">${etoiles(p.r)} ${RARE[p.r]}, ${REG[p.reg].nom}</p><p class="centre">Fleurit ${p.s.map(i => ic('s' + SAISONS[i].id, 20) + ' ' + SAISONS[i].nom.toLowerCase()).join(', ')}</p>${ok ? `<p class="vers">${h(p.vers)}</p><p class="centre">Tu en as <strong>${nf(e.fleurs[id] || 0)}</strong>. Un pot de son miel : ${ic('francs', 18)}<strong>${nf(J.prix(e, id))}</strong></p>` : `<p class="centre">${p.r === 4 ? 'Elle pousse loin des chemins.' : 'Cherche-la dans cette région.'}</p>`}${!J.enFleur(e, id, Date.now()) ? `<p class="gros centre">Prochaine floraison dans ${temps((J.quandFleurit(e, id, Date.now()) - Date.now()) / 1000)}</p>` : e.regions[p.reg].vue ? btn('chercher', id, ok ? 'Me guider vers elle' : 'Chercher par là', 'fort large') : ''}` }; }
+    return { titre: 'Herbier', sous: `${vues(e)} plante${vues(e) > 1 ? 's' : ''} sur ${PLANTES.length}`, html: `${e.an ? btn('ouvrir', 'saisons', `${ic('s' + J.saison(e, Date.now()).s.id)} ${J.saison(e, Date.now()).s.nom} : voir les fleurs du moment`, 'large') : ''}` + REGIONS.map(r => { const l = PLANTES.filter(p => p.reg === r.id), n = l.filter(p => e.vues[p.id]).length; return `<h3>${e.regions[r.id].vue ? r.nom : 'Région inconnue'} <small>${n}/${l.length}</small></h3><div class="choixfl">${l.map(p => `<button class="fl" data-a="ouvrir" data-v="plantes:${p.id}">${fleur(p.id, e.vues[p.id] ? '' : 'ombre')}<span>${e.vues[p.id] ? p.nom : '?'}</span><small class="sais">${p.s.map(i => ic('s' + SAISONS[i].id, 15)).join('')}</small></button>`).join('')}</div>`; }).join('') };
+  },
+  // ---------- La carte ----------
+  carte(G, id) {
+    const e = G.e, t = Date.now(), pc = v => (v + DEMI) / TAILLE * 100;
+    if (id) {
+      const r = REG[id], s = e.regions[id], l = PLANTES.filter(p => p.reg === id), n = l.filter(p => e.vues[p.id]).length; let x = `<div class="minipl">${l.map(p => fleur(p.id, e.vues[p.id] ? '' : 'ombre')).join('')}</div>`;
+      if (!s.vue) return { titre: 'Région inconnue', retour: 'carte', sous: '', html: `<p>Pars à pied depuis le village pour la découvrir.</p>${btn('guider', 'reg:' + id, 'Me guider', 'fort large')}` };
+      if (id !== 'vallee') {
+        const a = J.attenteRucher(e, id, t), m = J.peutRucher(e, id), c = J.coutRucher(id, s.niv + 1);
+        if (s.nid.pv > 0) x += ligne(ic('frelon', 34), TAILLES[J.tailleNid(e, id)].nom + ' de frelons', s.niv ? 'Il divise les gains du rucher par deux' : 'Détruis-le : récompense à la clé', btn('guider', 'nid:' + id, 'Me guider', 'petit'));
+        const d = J.demande(e, id); if (d) x += ligne(fleur(d.pl), `${r.habitant} veut du miel`, `${d.n} pots avec : ${PL[d.pl].nom}`, btn('ouvrir', 'habitant:' + id, 'Voir', 'petit'));
+        x += `<div class="bloc"><h3>${s.niv ? `Rucher niveau ${s.niv}` : 'Fonder un rucher'}</h3>`;
+        if (s.niv) x += `<p>Rapporte ${ic('francs', 18)}${nf(J.revenuReel(e, id))} par minute, et des fleurs.</p>${btn('recolterReg', id, a ? `Récolter ${ic('francs')} ${nf(a)}` : 'Rien à récolter', 'large ' + (a ? 'fort' : ''), a ? '' : 'x')}`;
+        if (s.fin) x += barre(s.debut, s.fin) + hateBtn(e, 'reg:' + id, s.fin, t);
+        else if (s.niv < J.RUCHER_MAX) x += `<p class="couts">${cout(e, c)}<span class="cout">${ic('temps', 18)}${temps(J.dureeRucher(s.niv + 1))}</span></p>${btn('rucher', id, s.niv ? `Passer au niveau ${s.niv + 1}` : 'Fonder le rucher', s.niv ? 'large' : 'fort large', m)}${m ? raison(e, m, c) : `<p class="note">${ic('francs', 16)}${nf(J.revenu(id, s.niv + 1))} par minute</p>`}`;
+        x += '</div>';
+      }
+      return { titre: r.nom, retour: 'carte', sous: `${n} plantes sur ${l.length}`, html: btn('voyage', id, id === 'vallee' ? 'Rentrer au village' : 'Y aller', 'fort large') + x };
+    }
+    const nbR = REGIONS.filter(r => e.regions[r.id].niv).length, tot = REGIONS.reduce((a, r) => a + J.attenteRucher(e, r.id, t), 0), o = G.objectif();
+    return { titre: 'Ta région', sous: `${REGIONS.filter(r => e.regions[r.id].vue).length} sur 7 découvertes, ${nbR} rucher${nbR > 1 ? 's' : ''}`, html: `<div class="ile"><canvas id="ilecv" width="640" height="640"></canvas>${REGIONS.map(r => { const s = e.regions[r.id]; return `<button class="lieu ${s.vue ? '' : 'inc'}" style="left:${pc(r.c[0])}%;top:${pc(r.c[1]) + (r.id === 'vallee' ? 8 : 0)}%" data-a="ouvrir" data-v="carte:${r.id}">${s.vue ? r.nom.replace(/^(La|Le|Les) /, '') : '?'}${s.niv ? `<b>${s.niv}</b>` : ''}</button>`; }).join('')}${o ? `<i class="but" style="left:${pc(o[0])}%;top:${pc(o[1])}%"></i>` : ''}<i class="toi" style="left:${pc(G.m.pos.x)}%;top:${pc(G.m.pos.z)}%"></i></div>${nbR ? btn('toutrucher', '', `Récolter tous les ruchers ${ic('francs')} ${nf(tot)}`, tot ? 'fort large' : 'large', tot ? '' : 'x') : '<p class="centre">Touche une région.</p>'}` };
+  },
+  habitant(G, id) {
+    const e = G.e, r = REG[id], d = J.demande(e, id); if (!d) return { titre: r.habitant, sous: r.nom, html: '<p class="gros centre">« Merci pour tout, champion ! »</p>' };
+    const l = J.mielPour(e, d.pl), n = l.reduce((a, c) => a + e.miels[c].n, 0);
+    return { titre: r.habitant, sous: r.nom, html: `<div class="grande moy">${fleur(d.pl, e.vues[d.pl] ? '' : 'ombre')}</div><p class="gros centre">« Il me faut ${d.n} pots de miel avec : ${PL[d.pl].nom}. »</p><p class="centre">Tu en as <strong class="${n < d.n ? 'non' : ''}">${Math.min(n, d.n)}/${d.n}</strong></p><p class="couts">${gain({ francs: d.francs, gelee: d.gelee, renom: d.renom })}</p>${btn('livrer', id, 'Livrer', 'fort large', n < d.n ? 'x' : '')}` };
+  },
+  equip(G) {
+    const e = G.e, t = Date.now(), a = J.nivType(e, 'atelier'); let s = '';
+    if (e.equipFin) s += `<div class="bloc"><p class="gros">${EQUIP[e.equipFin.k].nom}, niveau ${e.equip[e.equipFin.k] + 1}</p>${barre(e.equipFin.debut, e.equipFin.fin)}${hateBtn(e, 'equip', e.equipFin.fin, t)}</div>`;
+    for (const k in EQUIP) { const n = e.equip[k], r = J.peutEquip(e, k); s += `<div class="bloc"><h3>${EQUIP[k].nom} <small>niveau ${n}</small></h3><p>${EQUIP[k].quoi}</p>${n < J.EQ_MAX ? `<p class="couts">${cout(e, J.coutEquip(n))}<span class="cout">${ic('temps', 18)}${temps(J.dureeEquip(n))}</span></p>${btn('equiper', k, r && !/manque/.test(r) ? h(r) : 'Améliorer', 'large', r)}${/manque/.test(r) && k === 'bottes' ? raison(e, r) : ''}` : '<p class="fini">Niveau maximum</p>'}</div>`; }
+    return { titre: 'Atelier', sous: a ? `Niveau ${a}` : '', img: G.vig.atelier, html: s };
+  },
+  // ---------- Le monde ----------
+  monde(G, arg) {
+    const e = G.e, t = Date.now(), v = G.vMonde ||= 'concours'; let s = segs('vMonde', v, [['concours', 'Concours'], ['rang', 'Classement'], ['villes', 'Comptoirs']]); const rang = J.rang(e);
+    if (v === 'concours') {
+      const c = J.concours(e), x = e.concours.cours, g = e.concours.gagnes; s += `<ol class="etapes">${CONCOURS.map((q, i) => `<li class="${i < g ? 'ok' : i === g ? 'la' : ''}" title="${q.nom}">${i < g ? ic('coupe', 22) : i + 1}</li>`).join('')}</ol><p class="gros centre">${c.nom}</p>`;
+      if (x) s += x.fin > t ? `<p class="centre">Le jury goûte ton miel.</p>${barre(x.debut, x.fin)}${hateBtn(e, 'concours', x.fin, t)}` : btn('resultat', '', 'Voir le résultat', 'fort large');
+      else {
+        const l = Object.keys(e.miels).filter(k => e.miels[k].n > 0).sort((a, b) => J.note(e, b) - J.note(e, a)), k = l.includes(G.presente) ? G.presente : l[0], n = k ? J.note(e, k) : 0;
+        s += `<div class="jauge"><i style="width:${n}%" class="${n >= c.note ? 'ok' : ''}"></i><b style="left:${c.note}%"><span>${c.note}</span></b></div>`;
+        if (k) s += `<p class="centre">${h(J.nomMiel(k))} : <strong>${n}</strong> sur ${c.note} ${n >= c.note ? 'demandés' : 'points demandés'}</p>${btn('inscrire', k, n >= c.note ? 'Présenter ce miel' : 'Présenter quand même', n >= c.note ? 'fort large' : 'large')}${n < c.note ? conseil(G) : ''}<p class="couts">${gain({ francs: g >= 6 ? c.francs * .3 : c.francs, gelee: g >= 6 ? c.gelee * .3 : c.gelee, renom: g >= 6 ? c.renom * .1 : c.renom })}</p>`; else s += `<p class="vide">Il te faut un pot de miel.</p>${btn('ouvrir', 'faire', 'Faire du miel', 'fort large')}`;
+        if (l.length > 1) s += `<div class="choixmiel">${l.slice(0, 6).map(q => `<button aria-pressed="${q === k}" data-a="presente" data-v="${h(q)}">${pot(J.couleurMiel(q), 34)}<span>${J.note(e, q)}</span></button>`).join('')}</div>`;
+      }
+      return { titre: 'Concours', sous: J.titre(e), html: s };
+    }
+    if (v === 'rang') {
+      const l = [...RIVAUX.map(r => ({ ...r })), { nom: e.nom, renom: e.renom, moi: 1 }].sort((a, b) => b.renom - a.renom || (a.moi ? -1 : 1)), i = l.findIndex(x => x.moi), d = J.devant(e), vus = l.map((x, k) => ({ ...x, k })).filter(x => x.k < 3 || Math.abs(x.k - i) < 4); let prec = -1;
+      s += `<p class="centre">${d ? `Encore ${ic('renom', 18)}<strong>${nf(d.renom - e.renom + 1)}</strong> pour dépasser ${h(d.nom)}.` : 'Tu es au sommet du monde !'}</p><ol class="rangs">${vus.map(x => { const tr = x.k > prec + 1 ? '<li class="trou">…</li>' : ''; prec = x.k; return `${tr}<li class="${x.moi ? 'moi' : ''}"><b>${x.k + 1}</b><span>${h(x.nom)}</span>${ic('renom', 18)}${nf(x.renom)}</li>`; }).join('')}</ol><p class="note">Le renom vient des plantes, des nouveaux miels, des bâtiments et des concours.</p>`;
+      return { titre: 'Classement mondial', sous: `${rang === 1 ? '1re' : rang + 'e'} place, ${J.titre(e).toLowerCase()}`, html: s };
+    }
+    const o = J.mondeOuvert(e), sel = VILLES.find(q => q.id === G.ville) || VILLES[0], Y = y => ((y - 12) / 2.1 * 1.5 / 51 * 100).toFixed(1);
+    s += `<div class="planete"><svg viewBox="0 0 100 51" aria-hidden="true">${continents()}</svg>${VILLES.map(q => { const w = e.villes[q.id], pr = w?.envoi && w.envoi.fin <= t; return `<button style="left:${q.x}%;top:${Y(q.y)}%" class="${w?.niv ? 'ok' : ''} ${pr ? 'pret' : ''}" aria-pressed="${sel === q}" data-a="ville" data-v="${q.id}" aria-label="${q.nom}">${w?.niv || ''}</button>`; }).join('')}</div>`;
+    if (!o) s += `<p class="gros centre">Gagne le Championnat national pour vendre dans le monde entier.</p>`; else {
+      const w = e.villes[sel.id], m = J.peutVille(e, sel), n = w?.niv || 0; s += `<div class="bloc"><h3>${sel.nom} ${n ? `<small>comptoir niveau ${n}</small>` : ''}</h3><p>Tes miels s’y vendent <strong>${J.kVille(sel, Math.max(1, n)).toFixed(1).replace('.', ',')} fois</strong> plus cher.</p>`;
+      if (w?.envoi) s += w.envoi.fin > t ? `<p>${w.envoi.n} pots en route</p>${barre(w.envoi.debut, w.envoi.fin)}${hateBtn(e, 'envoi:' + sel.id, w.envoi.fin, t)}` : btn('encaisser', sel.id, `Encaisser ${ic('francs')} ${nf(w.envoi.francs)}`, 'fort large');
+      else if (n) { const l = Object.keys(e.miels).filter(k => e.miels[k].n > 0).sort((a, b) => J.valeur(b) - J.valeur(a)).slice(0, 4); s += l.length ? `<p>Envoyer jusqu’à ${J.caisse(e, n)} pots (${temps(sel.t)}) :</p>` + l.map(k => { const q = Math.min(J.caisse(e, n), e.miels[k].n); return ligne(pot(J.couleurMiel(k), 34), h(J.nomMiel(k)), `${q} pots`, btn('expedier', sel.id + '|' + k, `Envoyer ${ic('francs', 18)}${nf(q * J.prix(e, k) * J.kVille(sel, n))}`, 'petit')); }).join('') : '<p class="vide">Prépare des pots à envoyer.</p>'; }
+      if (w?.finNiv) s += barre(w.debutNiv, w.finNiv) + hateBtn(e, 'ville:' + sel.id, w.finNiv, t); else if (n < J.COMPTOIR_MAX) s += `<p class="couts">${cout(e, J.coutVille(sel, n + 1))}<span class="cout">${ic('temps', 18)}${temps(J.dureeVille(n + 1))}</span></p>${btn('comptoir', sel.id, n ? `Passer au niveau ${n + 1}` : 'Ouvrir un comptoir', n ? 'large' : 'fort large', m)}${m ? raison(e, m) : ''}`; s += '</div>';
+    }
+    return { titre: 'Comptoirs', sous: 'Vends dans le monde entier', html: s };
+  },
+  // ---------- Moi ----------
+  moi(G) {
+    const e = G.e, r = J.rang(e);
+    return { titre: h(e.nom), sous: `${J.titre(e)}, village de ${h(e.village)}`, img: G.vig.moi, html: `<div class="chiffres"><div><b>${r === 1 ? '1er' : r + 'e'}</b>rang mondial</div><div><b>${nf(e.renom)}</b>renom</div><div><b>${vues(e)}/36</b>plantes</div><div><b>${Object.keys(e.miels).length}</b>miels créés</div><div><b>${e.nids}</b>nids chassés</div><div><b>${e.concours.gagnes}/6</b>concours</div></div>${btn('ouvrir', 'trophees', `${ic('coupe')} Mes trophées`, 'large')}${btn('perso', '', 'Changer de nom ou de style', 'fort large')}${btn('son', '', G.son.actif ? 'Couper le son' : 'Remettre le son', 'large')}${btn('parties', '', 'Mes parties', 'large')}` };
+  },
+};
+// Choisir une quantité : glisser, ou toucher moins, plus et Max.
+const quantite = (k, v, max) => `<div class="quant">${btn('quant', k + ':-', '−', '', v <= 1)}<input type="range" min="1" max="${max}" value="${v}" data-q="${k}" aria-label="Quantité">${btn('quant', k + ':+', '+', '', v >= max)}${btn('quant', k + ':max', 'Max', '', v >= max)}</div>`;
+function conseil(G) {
+  const e = G.e, k = J.conseil(e); if (!k?.ok) { const t = Date.now(), l = PLANTES.filter(p => !e.vues[p.id] && e.regions[p.reg].vue && p.r > 1).sort((a, b) => J.enFleur(e, b.id, t) - J.enFleur(e, a.id, t) || b.r - a.r), p = l[0], reg = REGIONS.some(r => !e.regions[r.id].vue), la = p && J.enFleur(e, p.id, t); return `<div class="bloc"><p>Il te faut des plantes plus rares${!p && !reg ? ' ou une meilleure miellerie' : ''}.</p>${la ? `<div class="grande moy">${fleur(p.id, 'ombre')}</div><p class="centre">${etoiles(p.r)} ${REG[p.reg].nom}</p>${btn('chercher', p.id, 'Partir la chercher', 'fort large')}` : reg ? btn('ouvrir', 'carte', 'Explorer une nouvelle région', 'fort large') : p ? `<p class="note">Une plante inconnue fleurit ${SAISONS[p.s[0]].le} : ${REG[p.reg].nom}.</p>${btn('ouvrir', 'saisons', 'Voir les saisons', 'large')}` : btn('ouvrir', 'bat:' + e.bat.find(b => b.type === 'miellerie').id, 'Améliorer la miellerie', 'fort large')}</div>`; } const m = k.pl.filter(p => (e.fleurs[p] || 0) < J.FLEURS), enc = e.lots.some(l => l.cle === J.cleMiel(k.pl));
+  return `<div class="bloc"><h3>Conseil</h3><div class="minipl">${k.pl.map(p => fleur(p, m.includes(p) ? 'pale' : '')).join('')}</div><p class="centre">${k.pl.map(p => PL[p].nom).join(' + ')} : note ${k.note}</p>${enc ? btn('ouvrir', 'faire', 'Le miel se prépare', 'fort large') : m.length ? (J.enFleur(e, m[0], Date.now()) ? btn('chercher', m[0], `Chercher : ${PL[m[0]].nom}`, 'fort large') : `<p class="note">${PL[m[0]].nom} fleurit ${SAISONS[PL[m[0]].s[0]].le}. Dors chez toi pour y arriver plus vite.</p>${btn('ouvrir', 'saisons', 'Voir les saisons', 'large')}`) : btn('conseil', '', 'Faire ce miel', 'fort large')}</div>`;
+}
+function raison(e, r, c = {}) { const cap = J.capacite(e); if (/manque/.test(r) && ['bois', 'pierre'].some(k => c[k] > cap)) return `<p class="raison">Ton entrepôt est trop petit : ${nf(cap)} au maximum.</p>${btn('bat', e.bat.find(b => b.type === 'entrepot').id, 'Voir l’entrepôt', 'large')}`; return `<p class="raison">${h(r)}</p>${/manque.*bois/.test(r) ? btn('guider', 'tas:bois', 'Trouver du bois', 'large') : /manque.*pierre/.test(r) ? btn('guider', 'tas:pierre', 'Trouver des pierres', 'large') : /manque.*francs/.test(r) ? btn('ouvrir', 'miels', 'Vendre du miel', 'large') : ''}${/file/.test(r) ? btn('ouvrir', 'equipe', 'Voir les travaux', 'large') : ''}`; }
+function cuves(G) { const e = G.e, t = Date.now(); return e.lots.length ? e.lots.map(l => `<div class="bloc cuve">${pot(J.couleurMiel(l.cle), 40)}<div><strong>${l.fin <= t ? 'Prêt !' : e.miels[l.cle] ? h(J.nomMiel(l.cle)) : 'Nouveau miel'}</strong>${l.fin > t ? barre(l.debut, l.fin) : ''}</div>${l.fin <= t ? btn('sortir', l.id, `Mettre en pots`, 'fort') : hateBtn(e, 'lot:' + l.id, l.fin, t)}</div>`).join('') : ''; }
+
+// ---------- Le créateur de personnage ----------
+const GROUPES = [['Visage', ['barbe', 'peau', 'yeux']], ['Cheveux', ['cheveux', 'coiffure']], ['Tenue', ['tenue', 'c1', 'c2', 'corps']], ['Chapeau', ['chapeau']], ['Extra', ['acc']]];
+export function createur(G, k, neuf) {
+  const g = G.groupe ||= 0, e = G.e, s = k.look.sexe, coul = { peau: PEAUX, yeux: YEUX, cheveux: POILS, c1: TEINTES, c2: TEINTES }, noms = { peau: 'Peau', yeux: 'Yeux', corps: 'Silhouette', c1: 'Couleur principale', c2: 'Deuxième couleur' };
+  return `<div class="sexes" role="group" aria-label="Personnage">${CHOIX.sexe.map((x, i) => `<button aria-pressed="${s === i}" data-a="look" data-v="sexe:${i}">${x}</button>`).join('')}</div><div class="noms${neuf ? ' trois' : ''}">${neuf ? `<label>Ta partie<input id="npar" maxlength="18" autocomplete="off" value="${h(k.partie)}"></label>` : ''}<label>Ton nom<input id="nnom" maxlength="16" autocomplete="off" value="${h(k.nom)}"></label><label>Ton village<input id="nvil" maxlength="18" autocomplete="off" value="${h(k.village)}"></label></div>${segs('groupe', String(g), GROUPES.map((q, i) => [String(i), q[0]]))}
+  <div class="opts">${GROUPES[g][1].filter(c => c !== 'barbe' || !s).map(c => coul[c] ? `${noms[c] ? `<h3>${noms[c]}</h3>` : ''}<div class="teintes">${coul[c].map((x, i) => `<button style="background:${x}" aria-pressed="${k.look[c] === i}" aria-label="Couleur ${i + 1}" data-a="look" data-v="${c}:${i}"></button>`).join('')}</div>` : `${noms[c] ? `<h3>${noms[c]}</h3>` : ''}<div class="puces">${(ORDRE[c]?.[s] || CHOIX[c].map((_, i) => i)).map(i => { const x = CHOIX[c][i], w = CONDITIONS[c]?.[i], f = w && !(e && w[1](e)); return `<button aria-pressed="${k.look[c] === i}" data-a="look" data-v="${c}:${i}"${f ? ' disabled' : ''}>${x}${f ? `<small>${w[0]}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>
+  <div class="rang">${G.retour || !neuf ? btn('annulercreer', '', 'Retour') : ''}${btn('hasard', '', 'Au hasard')}${btn('valider', '', neuf ? 'Commencer' : 'Valider', 'fort')}</div>`;
+}

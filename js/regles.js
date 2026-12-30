@@ -1,0 +1,303 @@
+// Règles du jeu. Aucun affichage : tout se teste sans navigateur. Le temps est celui de l'horloge, en millisecondes.
+import { REGIONS, REG, PLANTES, PL, ACC, BATS, DUREES, NIVEAU_MAX, EQUIP, CONCOURS, VILLES, RIVAUX, SAISONS, STAGIAIRES } from './contenu.js';
+export const VERSION = 11, CASE = 4, BORD = 9;
+const oui = (texte = '', plus) => ({ ok: true, texte, ...plus }), non = texte => ({ ok: false, texte });
+const borne = (x, a, b) => Math.max(a, Math.min(b, x));
+export const LOOK = { sexe: 0, corps: 1, peau: 1, yeux: 3, coiffure: 0, cheveux: 1, barbe: 0, chapeau: 2, tenue: 0, c1: 0, c2: 3, acc: 0 };
+
+export function nouveau(nom = 'Camille', village = 'Bourdonnay', look = LOOK, t = Date.now()) {
+  return { version: VERSION, nom, village, look: { ...look }, cree: t, t, graine: (t % 2147483000) | 0, res: { francs: 150, nectar: 40, bois: 40, pierre: 0 }, gelee: 10,
+    fleurs: {}, vues: {}, miels: {}, renom: 0, prochain: 10, lots: [],
+    bat: [{ id: 1, type: 'maison', niv: 1, x: -1, z: -5, maj: t }, { id: 2, type: 'ruche', niv: 1, x: 3, z: 0, maj: t - 150000 }, { id: 3, type: 'miellerie', niv: 1, x: -5, z: 0, maj: t }, { id: 4, type: 'entrepot', niv: 1, x: 3, z: -5, maj: t }],
+    regions: Object.fromEntries(REGIONS.map(r => [r.id, { vue: r.id === 'vallee', niv: 0, maj: 0, nid: { pv: pvNid(r), renait: 0 }, coffres: 0, lieu: false, demande: 0 }])),
+    villes: {}, equip: { bottes: 1, besace: 1, enfumoir: 1, combi: 1 }, equipFin: null, concours: { gagnes: 0, cours: null }, quete: 0, pris: {}, vendu: 0, nids: 0, pas: 0, pos: null, an: 0, coupes: 0, mines: 0, vu: {}, equipe: [], attente: [], frelons: [], prochainNid: 0 };
+}
+export function hasard(e) { e.graine = (e.graine + 0x6D2B79F5) | 0; let t = e.graine; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+
+// ---------- Village ----------
+export const nivMaison = e => e.bat.find(b => b.type === 'maison').niv;
+export const nivType = (e, type) => Math.max(0, ...e.bat.filter(b => b.type === type).map(b => b.niv));
+export const capacite = e => { const n = nivType(e, 'entrepot'); return [250, 500, 1100, 2500, 5500, 12000, 26000, 56000, 120000][n]; };
+export const nbPermis = (e, type) => BATS[type].nb[nivMaison(e) - 1];
+export const nbPoses = (e, type) => e.bat.filter(b => b.type === type).length;
+export const maisonPour = (type, n) => BATS[type].nb.findIndex(k => k >= n) + 1;
+export const nivMaxi = (e, type) => type === 'maison' ? NIVEAU_MAX : Math.min(BATS[type].max || NIVEAU_MAX, nivMaison(e) + 1);
+const CHER = [1, 1.15, 1.5, 1.9, 2.3, 2.7, 3.1, 3.5]; // plus on monte, plus il faut économiser
+export function cout(type, niv) { // pour atteindre ce niveau
+  const b = BATS[type], k = Math.pow(b.k, niv - 1), c = {}, rond = v => v < 100 ? Math.round(v / 5) * 5 : v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100;
+  for (const r in b.cout) c[r] = rond(b.cout[r] * k * (b.max ? 1 : CHER[niv - 1])); if (niv >= 4 && !b.max && type !== 'carriere') c.pierre = rond((b.cout.bois || 40) * k * .5); if (type === 'ruche' && niv >= 3) c.nectar = rond(35 * k); return c;
+}
+export const duree = (type, niv) => Math.max(4, Math.round(DUREES[niv - 1] * BATS[type].t));
+export const NOMRES = { francs: 'francs', nectar: 'nectar', bois: 'bois', pierre: 'pierre' };
+export const manque = (e, c) => Object.keys(c).filter(r => e.res[r] < c[r]);
+const payer = (e, c) => { for (const r in c) e.res[r] -= c[r]; };
+// Au début Marcel, le mentor, fait les travaux. Ensuite ce sont tes stagiaires, qui apprennent à chaque chantier.
+export const ouvriers = e => Math.max(1, e.equipe.length);
+export const chantiers = e => e.bat.filter(b => b.fin);
+export const NIV_STAGE = [0, 3, 8, 16, 28, 45], niveauStage = s => { let n = 1; while (n < 6 && s.xp >= NIV_STAGE[n]) n++; return n; };
+export const vitesseTravaux = e => 1 - .05 * (Math.max(0, ...e.equipe.map(niveauStage)) - (e.equipe.length ? 1 : 0));
+export function engager(e, i) { const s = STAGIAIRES[i]; if (!s || e.equipe.some(q => q.i === i)) return non(''); e.equipe.push({ i, xp: 0 }); return oui(); }
+export const aEngager = e => passe(e, 'maison2') && !e.equipe.length || e.equipe.length === 1 && e.bat.some(b => b.type === 'ouvrier' && b.niv > 0);
+// Quand l'équipe est prise, les travaux payés attendent leur tour : la file avance toute seule, même jeu fermé.
+export const fileMax = e => 1 + Math.floor((nivMaison(e) + 1) / 2);
+const occupe = e => chantiers(e).length >= ouvriers(e) && e.attente.length >= fileMax(e) ? 'La file de travaux est pleine.' : '';
+export const enFile = (e, b) => e.attente.indexOf(b.id);
+function lancer(e, b, t) { if (chantiers(e).length < ouvriers(e)) { b.debut = t; b.fin = t + Math.round(duree(b.type, b.niv + 1) * vitesseTravaux(e)) * 1000; } else e.attente.push(b.id); }
+export function annuler(e, b) { const i = enFile(e, b); if (i < 0) return non(''); e.attente.splice(i, 1); const c = cout(b.type, b.niv + 1); for (const r in c) e.res[r] += c[r]; if (!b.niv) e.bat.splice(e.bat.indexOf(b), 1); return oui('Annulé, tu es remboursé.'); }
+export function libre(e, type, x, z, sauf) {
+  const l = BATS[type].l; if (x < -BORD || z < -BORD || x + l > BORD || z + l > BORD) return false;
+  if (x < 1 && x + l > -1 && z < 3 && z + l > 1) return false;                         // la place, où l'on arrive
+  return !e.bat.some(b => { if (b.id === sauf) return false; const k = BATS[b.type].l; return x < b.x + k && x + l > b.x && z < b.z + k && z + l > b.z; });
+}
+export function placeLibre(e, type) { const l = []; for (let x = -BORD; x < BORD; x++) for (let z = -BORD; z < BORD; z++) if (libre(e, type, x, z)) l.push([x, z, Math.abs(x + .5) + Math.abs(z - 2) * 1.05]); return l.sort((a, b) => a[2] - b[2])[0] || null; }
+export function peutConstruire(e, type) {
+  if (nbPoses(e, type) >= nbPermis(e, type)) { const n = maisonPour(type, nbPoses(e, type) + 1); return n ? `Maison niveau ${n} requise` : 'Nombre maximum atteint'; }
+  const o = occupe(e); if (o) return o; const m = manque(e, cout(type, 1)); return m.length ? `Il te manque : ${m.map(r => NOMRES[r]).join(', ')}` : '';
+}
+export function construire(e, type, x, z, t) {
+  const r = peutConstruire(e, type); if (r) return non(r); if (!libre(e, type, x, z)) return non('Pas assez de place ici.');
+  solder(e, t); payer(e, cout(type, 1)); const b = { id: e.prochain++, type, niv: 0, x, z, maj: t }; if (type === 'jardin') b.pl = Object.keys(e.vues)[0] || 'trefle'; e.bat.push(b); lancer(e, b, t); return oui('', { b });
+}
+export function peutAmeliorer(e, b) {
+  if (b.fin) return 'Déjà en travaux.'; if (enFile(e, b) >= 0) return 'Déjà dans la file.'; if (b.niv >= (BATS[b.type].max || NIVEAU_MAX)) return 'Niveau maximum'; if (b.niv >= nivMaxi(e, b.type)) return `Maison niveau ${b.niv} requise`;
+  const o = occupe(e); if (o) return o; const m = manque(e, cout(b.type, b.niv + 1)); return m.length ? `Il te manque : ${m.map(r => NOMRES[r]).join(', ')}` : '';
+}
+export function ameliorer(e, b, t) { const r = peutAmeliorer(e, b); if (r) return non(r); solder(e, t); recolter(e, b, t, true); payer(e, cout(b.type, b.niv + 1)); lancer(e, b, t); return oui(); }
+export function deplacer(e, b, x, z, t = Date.now()) { if (!libre(e, b.type, x, z, b.id)) return non('Pas assez de place ici.'); solder(e, t); b.x = x; b.z = z; return oui(); }
+
+// Finir tout de suite, contre de la gelée royale trouvée en explorant.
+export const prixHate = ms => Math.max(1, Math.ceil(Math.pow(ms / 60000, .62)));
+export function hater(e, o, t, champ = 'fin') { if (!o[champ]) return non(''); const p = prixHate(o[champ] - t); if (e.gelee < p) return non('Il te manque de la gelée royale. Explore pour en trouver.'); e.gelee -= p; o[champ] = t; return oui(); }
+
+// ---------- Saisons ----------
+// Une saison dure 15 minutes d'horloge. Au début du jeu c'est toujours le printemps ; l'année démarre après la forêt.
+export const DUREE_SAISON = 900000;
+export function saison(e, t) { if (!e?.an) return { i: 0, s: SAISONS[0], fin: 0, part: 0 }; const n = Math.max(0, t - e.an), k = Math.floor(n / DUREE_SAISON), i = k % 4; return { i, s: SAISONS[i], fin: e.an + (k + 1) * DUREE_SAISON, part: n / DUREE_SAISON - k }; }
+export const enFleur = (e, pl, t) => PL[pl].s.includes(saison(e, t).i);
+export function quandFleurit(e, pl, t) { const x = saison(e, t); if (PL[pl].s.includes(x.i)) return 0; for (let k = 1; k < 4; k++) if (PL[pl].s.includes((x.i + k) % 4)) return x.fin + (k - 1) * DUREE_SAISON; return 0; }
+// Minutes de production entre deux instants, pondérées par les saisons traversées.
+function minutes(e, a, b) { if (!e.an || b <= e.an) return Math.max(0, b - a) / 60000 * SAISONS[0].nectar; let m = 0; if (a < e.an) { m = (e.an - a) / 60000 * SAISONS[0].nectar; a = e.an; } while (a < b) { const x = saison(e, a), f = Math.min(b, x.fin); m += (f - a) / 60000 * x.s.nectar; a = f; } return m; }
+export const prixSaison = 3;
+export function dormir(e, t) { if (!e.an) return non('L’année n’a pas encore commencé.'); if (e.gelee < prixSaison) return non('Il te manque de la gelée royale.'); solder(e, t); e.gelee -= prixSaison; e.an -= saison(e, t).fin - t; return oui(); }
+
+// ---------- Production ----------
+const PAR_MIN = { ruche: n => 3.6 * Math.pow(1.4, n - 1), scierie: n => 4 * Math.pow(1.6, n - 1), carriere: n => 3 * Math.pow(1.6, n - 1) };
+export const PRODUIT = { ruche: 'nectar', scierie: 'bois', carriere: 'pierre' };
+// Une ruche travaille mieux près des jardins et des massifs : c'est ce qui rend le plan du village intéressant.
+const milieu = b => { const l = BATS[b.type].l / 2; return [b.x + l, b.z + l]; };
+export const PORTEE = 4.6;
+export const voisins = (e, b) => b.type !== 'ruche' ? [] : (e.bat || []).filter(q => (q.type === 'jardin' || q.type === 'massif') && q.niv && Math.hypot(milieu(q)[0] - milieu(b)[0], milieu(q)[1] - milieu(b)[1]) <= PORTEE);
+export const bonusRuche = (e, b) => Math.min(.75, voisins(e, b).reduce((a, q) => a + (q.type === 'jardin' ? .25 : .08), 0));
+export function debit(e, b, niv = b.niv) { if (!niv) return 0; if (b.type === 'jardin') return .5 * niv / PL[b.pl || 'trefle'].r ** 1.3; return (PAR_MIN[b.type]?.(niv) || 0) * (b.type === 'ruche' ? (1 + bonusRuche(e, b)) * (b.att ? .2 : 1) : 1); }
+const HEURES = b => b.type === 'ruche' ? 2.5 : 4; // au-delà, plus rien ne rentre : il faut passer récolter
+const brut = (e, b, t) => { const d = debit(e, b); return Math.min(Math.max(d * HEURES(b) * 60, b.acc || 0), (b.acc || 0) + d * (b.type === 'ruche' ? minutes(e, b.maj, t) : Math.max(0, t - b.maj) / 60000)); };
+export const enAttente = (e, b, t) => b.fin && b.niv === 0 || !b.niv ? 0 : Math.floor(brut(e, b, t));
+export function solder(e, t) { const l = e.bat.filter(b => b.type === 'ruche' && b.niv).map(b => [b, brut(e, b, t)]); for (const [b, n] of l) { b.acc = n; b.maj = t; } }
+export function recolter(e, b, t, muet) {
+  const n = enAttente(e, b, t); if (n < 1) return non('');
+  if (b.type === 'jardin') { e.fleurs[b.pl] = (e.fleurs[b.pl] || 0) + n; b.acc = brut(e, b, t) - n; b.maj = t; return oui(`+${n} ${PL[b.pl].nom}`, { n, quoi: b.pl }); }
+  const r = PRODUIT[b.type], place = Math.max(0, capacite(e) - e.res[r]), k = Math.min(n, place); if (k <= 0) return muet ? non('') : non(`Entrepôt plein de ${NOMRES[r]}. Améliore-le.`);
+  e.res[r] += k; b.acc = brut(e, b, t) - k; b.maj = t; return oui(`+${k} ${NOMRES[r]}`, { n: k, quoi: r });
+}
+export function semer(e, b, pl, t) { if (!e.vues[pl]) return non('Trouve d’abord cette plante.'); recolter(e, b, t, true); b.pl = pl; b.maj = t; return oui(`${PL[pl].nom} : c’est semé.`); }
+export function gagner(e, r, n) { if (r === 'gelee') { e.gelee += n; return n; } const k = r === 'francs' ? n : Math.min(n, Math.max(0, capacite(e) - e.res[r])); e.res[r] += k; return k; }
+
+// ---------- Miels ----------
+export const cleMiel = pl => [...pl].sort().join('+');
+export const plDe = cle => cle.split('+');
+const VAL = [0, 5, 11, 24, 60];
+export const valeur = cle => { const pl = plDe(cle), v = pl.reduce((s, p) => s + VAL[PL[p].r], 0) * (1 + .25 * (pl.length - 1)); return v * (ACC[cle] ? 1.5 : 1); };
+export const qualite = e => 1 + .1 * (Math.max(1, nivType(e, 'miellerie')) - 1);
+export const prix = (e, cle) => Math.round(valeur(cle) * qualite(e) * (1 + .06 * nivType(e, 'marche')));
+// Le marché se lasse : chaque pot vendu fait baisser le prix de ce miel, qui remonte en une heure ou deux. Il faut varier.
+const DEMI = 2400000, lasse = (m, t) => (m?.v || 0) * Math.pow(.5, Math.max(0, t - (m?.tv || 0)) / DEMI);
+export const cours = (e, cle, t = Date.now()) => Math.max(.35, 1 - .025 * lasse(e.miels[cle], t));
+export function gainVente(e, cle, n, t = Date.now()) { const v = lasse(e.miels[cle], t), p = prix(e, cle); let f = 0; for (let i = 0; i < n; i++) f += p * Math.max(.35, 1 - .025 * (v + i)); return Math.round(f); }
+export const note = (e, cle) => Math.min(99, Math.round(100 * (1 - Math.exp(-valeur(cle) * qualite(e) / 92))));
+const de = n => (/^[aeiouyéèêh]/i.test(n) ? 'd’' : 'de ') + n.charAt(0).toLowerCase() + n.slice(1);
+export const nomMiel = cle => { if (ACC[cle]) return ACC[cle].nom; const n = plDe(cle).map(p => PL[p].nom); return n.length === 1 ? 'Miel ' + de(n[0]) : n.length === 2 ? `${n[0]} et ${n[1].toLowerCase()}` : `${n[0]}, ${n[1].toLowerCase()} et ${n[2].toLowerCase()}`; };
+export function couleurMiel(cle) { const c = [0, 0, 0], pl = plDe(cle); for (const p of pl) [1, 3, 5].forEach((i, k) => c[k] += parseInt(PL[p].miel.slice(i, i + 2), 16) ** 2 / pl.length); return `rgb(${c.map(v => Math.round(Math.sqrt(v))).join(',')})`; }
+export const FLEURS = 3;
+export const nbCuves = e => 1 + Math.floor(nivType(e, 'miellerie') / 2), nbPots = e => 3 + nivType(e, 'miellerie');
+export const nectarMiel = (e, cle) => Math.round(7 * nbPots(e) * plDe(cle).reduce((s, p) => s + [0, 1, 1.7, 3, 5][PL[p].r], 0) * Math.pow(1.35, nivType(e, 'miellerie') - 1)); // un grand miel boit beaucoup de nectar
+export const dureeMiel = (e, cle, k = 1) => Math.round([0, 12, 45, 150, 420][Math.max(...plDe(cle).map(p => PL[p].r))] * plDe(cle).length ** .5 * (1 - .06 * (nivType(e, 'miellerie') - 1)) * k ** .6); // une grosse cuvée va plus vite que plusieurs petites
+// Combien de fois la recette, au plus, avec les fleurs et le nectar en stock ?
+export const maxMiel = (e, pl) => pl.length ? Math.max(0, Math.floor(Math.min(...pl.map(p => (e.fleurs[p] || 0) / FLEURS), e.res.nectar / nectarMiel(e, cleMiel(pl))))) : 0;
+export function peutMiel(e, pl) {
+  if (!pl.length) return 'Choisis une fleur'; if (e.lots.length >= nbCuves(e)) return 'Toutes les cuves sont prises';
+  const p = pl.find(q => (e.fleurs[q] || 0) < FLEURS); if (p) return `Il te faut ${FLEURS} × ${PL[p].nom}`; const n = nectarMiel(e, cleMiel(pl)); return e.res.nectar < n ? `Il te faut ${n} de nectar` : '';
+}
+export function preparer(e, pl, t, k = 1) { const r = peutMiel(e, pl); if (r) return non(r); const cle = cleMiel(pl); k = borne(Math.floor(k) || 1, 1, maxMiel(e, pl)); for (const p of pl) e.fleurs[p] -= FLEURS * k; e.res.nectar -= nectarMiel(e, cle) * k; const l = { id: e.prochain++, cle, n: nbPots(e) * k, debut: t, fin: t + dureeMiel(e, cle, k) * 1000 }; e.lots.push(l); return oui('', { l }); }
+export function sortir(e, l, t) { // mettre en pots
+  if (l.fin > t) return non(''); e.lots = e.lots.filter(q => q !== l); const neuf = !e.miels[l.cle]; const m = e.miels[l.cle] ||= { n: 0, t }; m.n += l.n; if (neuf) e.renom += Math.round(valeur(l.cle) * .5); return oui('', { neuf, cle: l.cle, n: l.n });
+}
+export function vendre(e, cle, n, t = Date.now()) { const m = e.miels[cle]; n = Math.min(n, m?.n || 0); if (!n) return non(''); const f = gainVente(e, cle, n, t); m.v = lasse(m, t) + n; m.tv = t; m.n -= n; e.res.francs += f; e.vendu += f; return oui(`+${f} francs`, { f }); }
+
+// ---------- Exploration ----------
+export const REPOUSSE = { fleur: 240000, bois: 600000, pierre: 600000, gros: 1500000, essaim: 3600000 };
+export const cueilli = (e, id, t) => (e.pris[id] || 0) > t;
+export function cueillir(e, id, pl, t) {
+  if (cueilli(e, id, t)) return non('Ça repousse.'); if (!enFleur(e, pl, t)) return non(`Pas en fleur. Reviens ${SAISONS[PL[pl].s[0]].le}.`); const neuf = !e.vues[pl], n = 2 + e.equip.besace; e.pris[id] = t + REPOUSSE.fleur * (.6 + .4 * PL[pl].r); e.fleurs[pl] = (e.fleurs[pl] || 0) + n; if (neuf) { e.vues[pl] = t; e.renom += [0, 10, 25, 70, 200][PL[pl].r]; e.gelee += PL[pl].r; } return oui(`+${n} ${PL[pl].nom}`, { neuf, n });
+}
+// Petit bois et cailloux : un geste. Arbre à couper et filon : trois coups, mais trois fois plus.
+export const COUPS = 3;
+export const butin = (e, quoi, gros) => Math.round((quoi === 'bois' ? gros ? 34 : 12 : gros ? 26 : 9) * (1 + .4 * (e.equip.besace - 1)) * (1 + .3 * (nivMaison(e) - 1)));
+export function ramasser(e, id, quoi, t, gros) { if (cueilli(e, id, t)) return non(''); const n = gagner(e, quoi, butin(e, quoi, gros)); if (!n) return non(`Entrepôt plein de ${NOMRES[quoi]}.`); e.pris[id] = t + REPOUSSE[gros ? 'gros' : quoi]; if (gros) e[quoi === 'bois' ? 'coupes' : 'mines']++; return oui(`+${n} ${NOMRES[quoi]}`, { n }); }
+export function essaim(e, id, t) { if (cueilli(e, id, t)) return non(''); e.pris[id] = t + REPOUSSE.essaim; e.gelee += 2; const n = gagner(e, 'nectar', 15 * nivMaison(e)); return oui(`+2 gelée royale${n ? `, +${n} nectar` : ''}`); }
+export function coffre(e, id, reg) { if (e.pris[id]) return non(''); e.pris[id] = Infinity; e.regions[reg].coffres++; const f = Math.round(70 * REG[reg].diff ** 2); e.res.francs += f; e.gelee += 4; return oui(`+${f} francs, +4 gelée royale`); }
+export function decouvrir(e, reg) { const r = e.regions[reg]; if (r.vue) return false; r.vue = true; e.renom += 60; e.gelee += 3; return true; }
+export function lieu(e, reg) { const r = e.regions[reg]; if (r.lieu) return non(''); r.lieu = true; e.renom += 40; e.gelee += 5; return oui('+5 gelée royale'); }
+// ---------- Frelons asiatiques ----------
+export const pvNid = r => Math.round(22 * r.diff ** 1.6), vieMax = e => 2 + e.equip.combi, force = e => 1 + .28 * (e.equip.enfumoir - 1);
+// Un nid pousse près du village de temps en temps, sauf l'hiver, et ses frelons harcèlent les ruches les plus proches.
+export const NID_MAX = 2, NID_TOUS = 2100000, PROIES = [1, 2, 3];
+// Un nid du village grossit si on le laisse faire. Ceux des régions ont leur taille.
+export const NID_GROSSIT = [2700000, 9000000], TAILLE_REG = { foret: 0, lande: 1, marais: 1, collines: 2, cote: 2, montagne: 2 };
+const taille = (n, t) => t - n.t >= NID_GROSSIT[1] ? 2 : t - n.t >= NID_GROSSIT[0] ? 1 : 0;
+export const tailleNid = (e, cible) => cible in TAILLE_REG ? TAILLE_REG[cible] : e.frelons.find(n => n.i === +cible.slice(1))?.s || 0;
+export const nidsVillage = [[-76, -40], [70, -58], [88, 30], [-62, 92], [40, 94], [-98, 6], [16, -92], [-44, -86]];
+export const protegee = (e, b) => e.bat.some(q => q.type === 'piege' && q.niv && Math.hypot(milieu(q)[0] - milieu(b)[0], milieu(q)[1] - milieu(b)[1]) <= PORTEE);
+export function harceler(e, t) { solder(e, t); const l = e.bat.filter(b => b.type === 'ruche'); for (const b of l) b.att = 0; for (const n of e.frelons) { const [x, z] = nidsVillage[n.i], p = l.filter(b => !b.att && b.niv && !protegee(e, b)).sort((a, b) => Math.hypot(a.x * CASE - x, a.z * CASE - z) - Math.hypot(b.x * CASE - x, b.z * CASE - z)).slice(0, PROIES[n.s || 0]); for (const b of p) b.att = n.i + 1; } }
+function pousserNid(e, t) { const l = nidsVillage.map((_, i) => i).filter(i => !e.frelons.some(n => n.i === i)); e.frelons.push({ i: l[Math.floor(hasard(e) * l.length)], t, s: 0 }); harceler(e, t); }
+export const prime = (e, diff, et) => ({ francs: Math.round(45 * diff ** 1.8 * nivMaison(e) ** 1.2 * et), gelee: 2 * et });
+// cible : 'foret' (nid de région) ou 'v3' (nid du village n°3). et : étoiles gagnées, de 1 à 3.
+export function detruire(e, cible, et, t) {
+  let diff = 1, k = 1; if (cible[0] === 'v' && cible !== 'vallee') { const i = +cible.slice(1); k = [1, 1.7, 3][tailleNid(e, cible)]; e.frelons = e.frelons.filter(n => n.i !== i); harceler(e, t); } else { solderRucher(e, cible, t); const n = e.regions[cible].nid; n.pv = 0; n.renait = t + 6 * 3600e3; diff = REG[cible].diff; }
+  e.nids++; if (!e.prochainNid) e.prochainNid = t + 600000; const p = prime(e, diff, et); p.francs = Math.round(p.francs * k); p.gelee = Math.round(p.gelee * k); e.res.francs += p.francs; e.gelee += p.gelee; e.renom += 15 * et; return oui('', { p, et });
+}
+// Demande de l'habitant : quelques pots d'un miel qui contient sa plante.
+export const demande = (e, reg) => { const k = e.regions[reg].demande, r = REG[reg]; return k >= 3 ? null : { pl: r.plante, n: [3, 6, 12][k], francs: Math.round([180, 500, 1500][k] * r.diff), gelee: [4, 6, 10][k], renom: [30, 70, 160][k] }; };
+export const mielPour = (e, pl) => Object.keys(e.miels).filter(c => e.miels[c].n > 0 && plDe(c).includes(pl)).sort((a, b) => valeur(a) - valeur(b));
+export function livrer(e, reg) { const d = demande(e, reg); if (!d) return non(''); const l = mielPour(e, d.pl); if (l.reduce((s, c) => s + e.miels[c].n, 0) < d.n) return non(`Il me faut ${d.n} pots de miel avec : ${PL[d.pl].nom}.`); let r = d.n; for (const c of l) { const k = Math.min(r, e.miels[c].n); e.miels[c].n -= k; r -= k; } e.regions[reg].demande++; e.res.francs += d.francs; e.gelee += d.gelee; e.renom += d.renom; return oui(`+${d.francs} francs, +${d.gelee} gelée royale`); }
+
+// ---------- Régions : les ruchers ----------
+export const RUCHER_MAX = 5;
+export const coutRucher = (reg, niv) => { const d = REG[reg].diff, k = Math.pow(2.5, niv - 1), c = { francs: Math.round(20 * d * k) * 10, bois: Math.round(9 * d * k) * 10 }; if (niv >= 3) c.pierre = Math.round(7 * d * k) * 10; return c; };
+export const dureeRucher = niv => DUREES[niv + 1];
+export const revenu = (reg, niv) => niv ? 2 * REG[reg].diff * Math.pow(1.8, niv - 1) : 0;
+export const revenuReel = (e, reg) => revenu(reg, e.regions[reg].niv) * (e.regions[reg].nid.pv > 0 ? .5 : 1); // un nid tout proche affame les ruches
+export const attenteRucher = (e, reg, t) => { const r = e.regions[reg]; return Math.floor((r.acc || 0) + revenuReel(e, reg) * borne((t - r.maj) / 60000, 0, 300)); };
+const solderRucher = (e, reg, t) => { const r = e.regions[reg]; r.acc = attenteRucher(e, reg, t); r.maj = t; };
+export function peutRucher(e, reg) { const r = e.regions[reg]; if (!r.vue) return 'Va d’abord explorer cette région.'; if (r.fin) return 'En travaux.'; if (r.niv >= RUCHER_MAX) return 'Niveau maximum'; if (!r.niv && r.nid.pv > 0) return 'Chasse d’abord les frelons.'; const m = manque(e, coutRucher(reg, r.niv + 1)); return m.length ? `Il te manque : ${m.map(q => NOMRES[q]).join(', ')}` : ''; }
+export function rucher(e, reg, t) { const m = peutRucher(e, reg); if (m) return non(m); const r = e.regions[reg]; recolterRucher(e, reg, t); payer(e, coutRucher(reg, r.niv + 1)); r.debut = t; r.fin = t + dureeRucher(r.niv + 1) * 1000; return oui(); }
+export function recolterRucher(e, reg, t) { const n = attenteRucher(e, reg, t), r = e.regions[reg]; if (n < 1) return non(''); const mn = (t - r.maj) / 60000; e.res.francs += n; r.maj = t; r.acc = 0; const pl = PLANTES.filter(p => p.reg === reg && p.r < 3 && e.vues[p.id] && enFleur(e, p.id, t)); for (const p of pl) e.fleurs[p.id] = (e.fleurs[p.id] || 0) + Math.min(12, Math.floor(mn / 10 * r.niv)); return oui(`+${n} francs`, { n }); }
+
+// ---------- Monde : les comptoirs ----------
+export const mondeOuvert = e => e.concours.gagnes >= 3;
+export const coutVille = (v, niv) => ({ francs: Math.round(v.cout * Math.pow(2.6, niv - 1) / 100) * 100 });
+export const COMPTOIR_MAX = 4, POTS_CAISSE = 8;
+export const kVille = (v, niv) => v.k * (1 + .2 * (niv - 1));
+export function peutVille(e, v) { const s = e.villes[v.id]; if (!mondeOuvert(e)) return 'Gagne d’abord le Championnat national.'; if (s?.finNiv) return 'En travaux.'; if ((s?.niv || 0) >= COMPTOIR_MAX) return 'Niveau maximum'; return manque(e, coutVille(v, (s?.niv || 0) + 1)).length ? 'Il te manque : francs' : ''; }
+export function comptoir(e, v, t) { const m = peutVille(e, v); if (m) return non(m); const s = e.villes[v.id] ||= { niv: 0 }; payer(e, coutVille(v, s.niv + 1)); s.debutNiv = t; s.finNiv = t + DUREES[s.niv + 3] * 1000; return oui(); }
+export const caisse = (e, niv) => POTS_CAISSE * niv;
+export function expedier(e, v, cle, t) { const s = e.villes[v.id]; if (!s?.niv) return non(''); if (s.envoi) return non('Un envoi est déjà en route.'); const n = Math.min(caisse(e, s.niv), e.miels[cle]?.n || 0); if (n < 1) return non('Il te faut des pots.'); e.miels[cle].n -= n; s.envoi = { cle, n, debut: t, fin: t + v.t * 1000, francs: Math.round(n * prix(e, cle) * kVille(v, s.niv)) }; return oui('Le colis est parti.'); }
+export function encaisser(e, v, t) { const s = e.villes[v.id]; if (!s?.envoi || s.envoi.fin > t) return non(''); const x = s.envoi; s.envoi = null; e.res.francs += x.francs; const g = Math.round(20 * v.k + x.n); e.renom += g; return oui(`+${x.francs} francs, +${g} renom`); }
+
+// ---------- Équipement ----------
+export const EQ_MAX = 6;
+export const coutEquip = niv => ({ francs: Math.round(12 * Math.pow(2.5, niv - 1)) * 10, bois: Math.round(5 * Math.pow(2.3, niv - 1)) * 10 }); // du niveau niv au suivant
+export function peutEquip(e, k) { const n = e.equip[k], a = nivType(e, 'atelier'); if (!a) return 'Construis un atelier.'; if (n >= EQ_MAX) return 'Niveau maximum'; if (e.equipFin) return 'L’atelier est occupé.'; if (n > a) return `Atelier niveau ${n} requis`; const m = manque(e, coutEquip(n)); return m.length ? `Il te manque : ${m.map(q => NOMRES[q]).join(', ')}` : ''; }
+export const dureeEquip = n => DUREES[n], dureeVille = n => DUREES[n + 2];
+export function equiper(e, k, t) { const m = peutEquip(e, k); if (m) return non(m); payer(e, coutEquip(e.equip[k])); e.equipFin = { k, debut: t, fin: t + DUREES[e.equip[k]] * 1000 }; return oui(); }
+export const vitesse = e => 6.2 + .9 * (e.equip.bottes - 1);
+
+// ---------- Concours et classement ----------
+export const concours = e => CONCOURS[Math.min(e.concours.gagnes, CONCOURS.length - 1)];
+export function inscrire(e, cle, t) { if (e.concours.cours) return non('Le jury délibère déjà.'); if ((e.miels[cle]?.n || 0) < 1) return non('Il te faut un pot.'); const c = concours(e); e.miels[cle].n--; e.concours.cours = { cle, note: note(e, cle), debut: t, fin: t + c.t * 1000 }; return oui(); }
+export function resultat(e, t) {
+  const x = e.concours.cours; if (!x || x.fin > t) return non(''); const c = concours(e), rejoue = e.concours.gagnes >= CONCOURS.length; e.concours.cours = null; const gagne = x.note >= c.note;
+  if (gagne) { const k = rejoue ? .3 : 1; e.res.francs += Math.round(c.francs * k); e.gelee += Math.round(c.gelee * k); e.renom += Math.round(c.renom * (rejoue ? .1 : 1)); if (!rejoue) e.concours.gagnes++; } else e.res.francs += Math.round(c.francs * .1);
+  return oui('', { gagne, c, note: x.note, cle: x.cle });
+}
+// La recette la plus simple qui suffirait au jury, parmi les plantes déjà trouvées.
+let memo = '', conseilM = null;
+export function conseil(e, t = Date.now()) { // d'abord avec ce qui est en stock ou en fleur, sinon avec toutes les plantes connues
+  const but = concours(e).note, l = Object.keys(e.vues).sort(), la = l.filter(p => (e.fleurs[p] || 0) >= FLEURS || enFleur(e, p, t)), cle = l.join() + '|' + la.join() + but + qualite(e); if (cle === memo) return conseilM; memo = cle;
+  const chercher = l => { const v = [...l].sort((a, b) => PL[b].r - PL[a].r).slice(0, 24).sort(); let b = null, sc = -1; const voir = l => { const n = note(e, cleMiel(l)), q = n >= but ? 1000 - l.reduce((s, p) => s + PL[p].r ** 2 * 8, 0) - l.length * 5 : n; if (q > sc) { sc = q; b = { pl: l, note: n, ok: n >= but }; } }; v.forEach((x, i) => { voir([x]); for (let j = i + 1; j < v.length; j++) { voir([x, v[j]]); for (let k = j + 1; k < v.length; k++) voir([x, v[j], v[k]]); } }); return b; };
+  const a = chercher(la); return conseilM = a?.ok ? a : chercher(l);
+}
+export const rang = e => 1 + RIVAUX.filter(r => r.renom > e.renom).length;
+export const devant = e => RIVAUX.filter(r => r.renom > e.renom)[0] || null;
+export const titre = e => { const r = rang(e), f = e.look.sexe === 1; return r === 1 ? f ? 'Meilleure apicultrice du monde' : 'Meilleur apiculteur du monde' : r <= 5 ? 'Légende du miel' : r <= 12 ? f ? 'Grande maître' : 'Grand maître' : r <= 22 ? f ? 'Maître apicultrice' : 'Maître apiculteur' : r <= 32 ? f ? 'Apicultrice confirmée' : 'Apiculteur confirmé' : f ? 'Apprentie' : 'Apprenti'; };
+
+// ---------- Le temps qui passe, même jeu fermé ----------
+export function avancer(e, t) {
+  const ev = [];
+  for (let k = 0; k < 400; k++) { // les chantiers dans l'ordre : chacun libère la place du suivant
+    const b = e.bat.filter(q => q.fin && q.fin <= t).sort((p, q) => p.fin - q.fin)[0]; if (!b) break; const fin = b.fin; solder(e, fin); if (b.type !== 'ruche' && b.niv && debit(e, b)) { b.acc = brut(e, b, fin); }
+    b.fin = 0; b.niv++; b.maj = fin; e.renom += BATS[b.type].decor || 4 * b.niv * b.niv; const s = e.equipe.length ? [...e.equipe].sort((p, q) => p.xp - q.xp)[0] : null; if (s) s.xp++; if (b.type === 'piege' || b.type === 'ruche') harceler(e, fin); ev.push({ t: 'bat', b, niv: b.niv }); suivants(e, fin);
+  }
+  suivants(e, t);
+  if (e.prochainNid) while (e.prochainNid <= t) { const q = e.prochainNid; e.prochainNid += NID_TOUS * (.7 + hasard(e) * .6); if (e.frelons.length < NID_MAX && saison(e, q).i !== 3) { pousserNid(e, q); ev.push({ t: 'nid', i: e.frelons.at(-1).i }); } }
+  for (const n of e.frelons) { const s = taille(n, t); if (s > (n.s || 0)) { n.s = s; harceler(e, t); ev.push({ t: 'nidgros', i: n.i, s }); } }
+  for (const id in e.regions) { const r = e.regions[id]; if (r.fin && r.fin <= t) { solderRucher(e, id, r.fin); r.fin = 0; r.niv++; e.renom += Math.round(35 * r.niv * REG[id].diff); ev.push({ t: 'rucher', id }); } if (r.nid.pv <= 0 && r.nid.renait <= t) { solderRucher(e, id, Math.max(r.maj, r.nid.renait)); r.nid = { pv: pvNid(REG[id]), renait: 0 }; if (r.niv) ev.push({ t: 'nidreg', id }); } }
+  for (const id in e.villes) { const v = e.villes[id]; if (v.finNiv && v.finNiv <= t) { v.finNiv = 0; v.niv++; e.renom += 200 * v.niv; ev.push({ t: 'ville', id }); } }
+  if (e.equipFin && e.equipFin.fin <= t) { const k = e.equipFin.k; e.equip[k]++; e.equipFin = null; ev.push({ t: 'equip', k }); }
+  for (const k in e.pris) if (e.pris[k] !== null && e.pris[k] !== Infinity && e.pris[k] <= t) delete e.pris[k];
+  e.t = t; return ev;
+}
+function suivants(e, t) { while (e.attente.length && chantiers(e).length < ouvriers(e)) { const b = e.bat.find(q => q.id === e.attente[0]); e.attente.shift(); if (b) lancer(e, b, t); } }
+// JSON ne connaît pas l'infini : les coffres ouverts reviennent en null.
+export function relire(s) { const e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); return e.version === VERSION ? e : null; }
+// L'île a grandi, l'année a des saisons, et de nouvelles missions se sont glissées dans le chemin.
+function migrer(e) {
+  e.version = 11; e.an = 0; e.coupes = 0; e.mines = 0; e.vu = {}; for (const k in e.pris) if (e.pris[k] !== Infinity) delete e.pris[k];
+  if (e.pos && Math.hypot(e.pos[0], e.pos[1]) > 60) e.pos = null; const id = ANCIENNES[e.quete]; e.quete = id ? QUETES.findIndex(q => q.id === id) : QUETES.length; if (e.quete > QUETES.findIndex(q => q.id === 'foret')) e.an = e.t; e.equipe = []; e.attente = []; e.frelons = []; e.prochainNid = 0;
+  if (passe(e, 'stagiaire')) { engager(e, 0); if (e.bat.some(b => b.type === 'ouvrier')) engager(e, 1); } if (e.nids) e.prochainNid = e.t + 900000; e.nouveautes = 1;
+}
+const ANCIENNES = ['fleur', 'nectar', 'miel1', 'vendre', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'maison2', 'scierie', 'foret', 'nid', 'rucher1', 'miels6', 'foire', 'maison3', 'equip', 'regions3', 'plantes15', 'national', 'comptoir', 'ile', 'maison5', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
+
+// ---------- Le chemin : une mission à la fois, du premier pas au titre mondial ----------
+const nb = o => Object.keys(o).length, regs = e => REGIONS.filter(r => e.regions[r.id].vue).length - 1, ruchers = e => REGIONS.filter(r => e.regions[r.id].niv > 0).length;
+const Q = (id, t, x, val, max, gain, va) => ({ id, t, x, val, max, gain, va });
+export const QUETES = [
+  Q('fleur', 'Cueille ta première fleur', 'Marche jusqu’à la lumière jaune.', e => nb(e.vues), 1, { francs: 30 }, { plante: true }),
+  Q('nectar', 'Récolte le nectar', 'Reviens au village et touche la goutte au-dessus de la ruche.', e => e.rec || 0, 1, { francs: 30 }, { bat: 'ruche' }),
+  Q('miel1', 'Prépare ton premier miel', 'Entre dans la miellerie.', e => nb(e.miels), 1, { francs: 40, gelee: 2 }, { bat: 'miellerie' }),
+  Q('stock', 'Va voir tes pots', 'Entre dans l’entrepôt : tout ce que tu as y est rangé.', e => e.vu.entrepot || 0, 1, { francs: 20 }, { bat: 'entrepot', entrer: true }),
+  Q('vendre', 'Vends ton miel', 'L’argent sert à bâtir.', e => e.vendu, 1, { bois: 25 }, { onglet: 'miels' }),
+  Q('vue', 'Regarde ton village d’en haut', 'Touche le bouton Village, en haut à droite.', e => e.vu.haut || 0, 1, { gelee: 2 }, { mode: true }),
+  Q('ruche2', 'Pose une deuxième ruche', 'Choisis-la en bas, puis glisse-la où tu veux.', e => nbPoses(e, 'ruche'), 2, { francs: 60 }, { onglet: 'batir' }),
+  Q('rucheN2', 'Améliore une ruche', 'Touche-la, puis Améliorer. Les travaux prennent du temps.', e => nivType(e, 'ruche'), 2, { francs: 50, bois: 20 }, { bat: 'ruche' }),
+  Q('plantes3', 'Trouve 3 plantes', 'Chaque fleur donne un miel différent.', e => nb(e.vues), 3, { gelee: 3, nectar: 60 }, { plante: true }),
+  Q('melange', 'Mélange deux fleurs', 'Un mélange fait un nouveau miel.', e => Object.keys(e.miels).filter(c => c.includes('+')).length, 1, { francs: 80 }, { bat: 'miellerie' }),
+  Q('fete', 'Gagne la Fête du village', 'Présente ton meilleur miel.', e => e.concours.gagnes, 1, { gelee: 3 }, { onglet: 'monde' }),
+  Q('trophee', 'Range ta coupe chez toi', 'Entre dans ta maison.', e => e.vu.maison || 0, 1, { francs: 60 }, { bat: 'maison', entrer: true }),
+  Q('foret', 'Explore la Grande Forêt', 'Le bois vient de là. Suis le chemin vers le nord.', e => e.regions.foret.vue ? 1 : 0, 1, { gelee: 4 }, { region: 'foret' }),
+  Q('couper', 'Coupe 3 arbres', 'Cherche les troncs marqués d’une croix blanche.', e => e.coupes, 3, { francs: 80 }, { tas: 'bois' }),
+  Q('maison2', 'Agrandis ta maison', 'Elle débloque de nouveaux bâtiments.', e => nivMaison(e), 2, { bois: 40, francs: 100 }, { bat: 'maison' }),
+  Q('stagiaire', 'Deviens mentor à ton tour', 'Marcel te laisse la main. Choisis ton stagiaire.', e => e.equipe.length, 1, { gelee: 4 }, { ecran: 'equipe' }),
+  Q('scierie', 'Construis une scierie', 'Un bûcheron y coupera du bois pour toi, même jeu fermé.', e => nivType(e, 'scierie'), 1, { francs: 100 }, { onglet: 'batir' }),
+  Q('nid', 'Chasse un nid de frelons', 'Attrape la reine avec ton filet.', e => e.nids, 1, { francs: 150 }, { nid: 'foret' }),
+  Q('piege', 'Pose une harpe à frelons', 'Tout près de tes ruches : elle les protège.', e => nivType(e, 'piege'), 1, { gelee: 3 }, { onglet: 'batir' }),
+  Q('rucher1', 'Fonde un rucher en région', 'Il te rapporte de l’argent tout le temps.', e => ruchers(e) + (Object.values(e.regions).some(r => r.fin) ? 1 : 0), 1, { gelee: 4, bois: 60 }, { onglet: 'carte' }),
+  Q('miels6', 'Crée 6 miels différents', 'Essaie de nouveaux mélanges.', e => nb(e.miels), 6, { francs: 300 }, { bat: 'miellerie' }),
+  Q('foire', 'Gagne la Foire de la région', 'Il faut des fleurs plus rares.', e => e.concours.gagnes, 2, { gelee: 6 }, { onglet: 'monde' }),
+  Q('maison3', 'Maison niveau 3', 'Atelier et carrière t’attendent.', e => nivMaison(e), 3, { francs: 400, bois: 100 }, { bat: 'maison' }),
+  Q('equip', 'Améliore ton équipement', 'À l’atelier : bottes, besace, enfumoir ou combinaison.', e => Math.max(...Object.values(e.equip)) + (e.equipFin ? 1 : 0), 2, { gelee: 5 }, { onglet: 'batir' }),
+  Q('regions3', 'Découvre 3 régions', 'Chacune a ses propres plantes.', e => regs(e), 3, { francs: 600, gelee: 5 }, { region: true }),
+  Q('miner', 'Casse 3 filons de pierre', 'Ils brillent dans les Hauts Sommets.', e => e.mines, 3, { gelee: 5 }, { tas: 'pierre' }),
+  Q('plantes15', 'Trouve 15 plantes', 'Certaines ne fleurissent qu’à une saison.', e => nb(e.vues), 15, { francs: 800, gelee: 6 }, { plante: true }),
+  Q('national', 'Gagne le Championnat national', 'Il ouvre le commerce avec le monde.', e => e.concours.gagnes, 3, { gelee: 10 }, { onglet: 'monde' }),
+  Q('comptoir', 'Ouvre un comptoir à l’étranger', 'Tes pots s’y vendent bien plus cher.', e => nb(e.villes), 1, { francs: 1500 }, { onglet: 'monde' }),
+  Q('ile', 'Explore toute l’île', '', e => regs(e), 6, { francs: 2000, gelee: 10 }, { region: true }),
+  Q('maison5', 'Maison niveau 5', '', e => nivMaison(e), 5, { gelee: 15 }, { bat: 'maison' }),
+  Q('stagiaire2', 'Accueille un deuxième stagiaire', 'Bâtis-lui un logis : deux chantiers à la fois.', e => e.equipe.length, 2, { gelee: 15 }, { onglet: 'batir' }),
+  Q('europe', 'Gagne la Coupe d’Europe', 'Cherche les accords secrets de la miellerie.', e => e.concours.gagnes, 4, { gelee: 15 }, { onglet: 'monde' }),
+  Q('ruchers6', 'Un rucher dans chaque région', '', e => ruchers(e), 6, { francs: 8000, gelee: 15 }, { onglet: 'carte' }),
+  Q('plantes36', 'Trouve les 36 plantes', 'Les plus rares se cachent loin des chemins.', e => nb(e.vues), 36, { gelee: 30 }, { plante: true }),
+  Q('grandprix', 'Gagne le Grand Prix mondial', '', e => e.concours.gagnes, 5, { gelee: 30 }, { onglet: 'monde' }),
+  Q('monde', 'Deviens champion du monde', 'Le sommet.', e => e.concours.gagnes, 6, { gelee: 50 }, { onglet: 'monde' }),
+  Q('premier', 'Prends la première place mondiale', 'Dépasse Reine Aurelia au classement.', e => rang(e) === 1 ? 1 : 0, 1, { gelee: 100 }, { onglet: 'monde' }),
+];
+export const RANGQ = Object.fromEntries(QUETES.map((q, i) => [q.id, i]));
+export const passe = (e, id) => e.quete > RANGQ[id]; // mission déjà réussie ?
+export const quete = e => QUETES[e.quete] || null;
+export function verifier(e) { const q = quete(e); if (!q || q.val(e) < q.max) return null; e.quete++; if (q.id === 'foret' && !e.an) { solder(e, Date.now()); e.an = Date.now() - 1; } for (const r in q.gain) gagner(e, r, q.gain[r]); return q; }
+
+// ---------- Trophées, exposés dans la maison ----------
+const T = (id, nom, comment, ok, or) => ({ id, nom, comment, ok, or });
+export const TROPHEES = [...CONCOURS.map((c, i) => T('c' + i, c.nom, 'Gagne ce concours.', e => e.concours.gagnes > i, 1)),
+  T('nids', 'Terreur des frelons', 'Chasse 10 nids.', e => e.nids >= 10), T('herbier', 'Grand botaniste', 'Trouve les 36 plantes.', e => nb(e.vues) >= 36), T('miels', 'Maître mélangeur', 'Crée 25 miels.', e => nb(e.miels) >= 25), T('ile', 'Tour de l’île', 'Découvre les 7 régions.', e => regs(e) >= 6),
+  T('bois', 'Bras de fer', 'Coupe 50 arbres.', e => e.coupes >= 50), T('accords', 'Oreille absolue', 'Trouve 12 accords secrets.', e => Object.keys(e.miels).filter(c => ACC[c]).length >= 12), T('riche', 'Bourse pleine', 'Vends pour 100 000 francs de miel.', e => e.vendu >= 1e5), T('couronne', 'Couronne d’or', 'Deviens n°1 mondial.', e => rang(e) === 1, 1)];
+export const trophees = e => TROPHEES.filter(t => t.ok(e));

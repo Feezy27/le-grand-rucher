@@ -1,0 +1,104 @@
+// Tout ce qui peuple le monde : régions, plantes, accords de miel, bâtiments, concours, villes, rivaux.
+import { FLORE } from './flore24.js';
+export const RAYON = 400; // du village au hameau de chaque région
+const N = Math.PI / 180, R = RAYON, place = a => [Math.round(Math.sin(a * N) * R), Math.round(-Math.cos(a * N) * R)];
+export const REGIONS = [
+  { id: 'vallee', nom: 'La Vallée', c: [0, 0], ton: '#7fb24a', diff: 1, lieu: null },
+  { id: 'foret', nom: 'La Grande Forêt', c: place(0), ton: '#4c8a4a', diff: 1, lieu: 'Le Vieux Chêne', habitant: 'Sylvain', plante: 'ronce' },
+  { id: 'montagne', nom: 'Les Hauts Sommets', c: place(60), ton: '#a9b8c4', diff: 2.4, lieu: 'Le Sommet', habitant: 'Alma', plante: 'rhododendron' },
+  { id: 'collines', nom: 'Les Collines Bleues', c: place(120), ton: '#9a86d0', diff: 1.9, lieu: 'Le Moulin', habitant: 'Mireille', plante: 'lavande' },
+  { id: 'cote', nom: 'La Côte Dorée', c: place(180), ton: '#e6c878', diff: 2.2, lieu: 'Le Phare', habitant: 'Nino', plante: 'oranger' },
+  { id: 'marais', nom: 'Le Marais', c: place(240), ton: '#6fa58c', diff: 1.6, lieu: 'La Cabane sur pilotis', habitant: 'Jonc', plante: 'menthe' },
+  { id: 'lande', nom: 'La Lande', c: place(300), ton: '#b0708c', diff: 1.3, lieu: 'Le Cercle de pierres', habitant: 'Brume', plante: 'bruyere' },
+];
+export const REG = Object.fromEntries(REGIONS.map(r => [r.id, r]));
+
+// r : rareté de 1 à 4. f : silhouette en 3D. Les vers et les notes des 24 premières viennent de l'herbier d'origine.
+const P = (id, reg, r, f, o = {}) => { const b = FLORE.find(q => q.id === id) || {}; return { id, reg, r, f, nom: o.nom || b.nom, latin: o.latin || b.latin, couleur: o.c || b.couleur, miel: o.miel || b.miel, note: o.note || b.note, vers: o.vers || b.vers, ici: o.ici }; };
+export const PLANTES = [
+  P('pissenlit', 'vallee', 1, 'capitule'), P('trefle', 'vallee', 1, 'boule'), P('colza', 'vallee', 1, 'epi'), P('sainfoin', 'vallee', 2, 'epi'), P('pommier', 'vallee', 2, 'arbre'),
+  P('anemone', 'foret', 1, 'capitule'), P('ronce', 'foret', 1, 'buisson'), P('merisier', 'foret', 2, 'arbre'), P('erable', 'foret', 2, 'arbre'), P('miellat', 'foret', 3, 'sapin', { nom: 'Miellat de sapin' }),
+  P('tussilage', 'montagne', 1, 'capitule'), P('sauge', 'montagne', 1, 'epi'),
+  P('rhododendron', 'montagne', 2, 'buisson', { nom: 'Rhododendron', latin: 'Rhododendron ferrugineum', c: '#d8476f', miel: '#f3ead2', note: 'La rose des Alpes couvre les pentes au-dessus des derniers arbres. Son miel est presque blanc.', vers: 'La pente rougit\nd’être montée si haut\nsans s’être assise.' }),
+  P('gentiane', 'montagne', 3, 'capitule', { nom: 'Gentiane', latin: 'Gentiana acaulis', c: '#2742c8', miel: '#e4c98a', note: 'Un entonnoir bleu posé à même le sol, plus grand que la plante qui le porte.', vers: 'Un morceau de ciel\ntombé à l’envers.\nIl s’est rempli d’abeilles.' }),
+  P('edelweiss', 'montagne', 4, 'capitule', { nom: 'Edelweiss', latin: 'Leontopodium nivale', c: '#f4f3ea', miel: '#fbf4dc', note: 'Un manteau de feutre blanc contre le froid et le soleil des sommets.', vers: 'Étoile en laine.\nElle a mis son manteau\npour regarder la nuit.' }),
+  P('viperine', 'collines', 1, 'epi'), P('origan', 'collines', 1, 'boule'),
+  P('lavande', 'collines', 2, 'epi', { nom: 'Lavande', latin: 'Lavandula angustifolia', c: '#7a5fd0', miel: '#f1dfa6', note: 'Un miel clair et crémeux, célèbre dans le monde entier.', vers: 'Des lignes bleues\napprises par cœur.\nLe vent les récite.' }),
+  P('romarin', 'collines', 2, 'buisson', { nom: 'Romarin', latin: 'Salvia rosmarinus', c: '#8fa8e6', miel: '#f6ecc6', note: 'Il fleurit presque toute l’année dans la garrigue.', vers: 'Rosée de mer,\ndisait-on en latin.\nIl sent surtout le dimanche.' }),
+  P('ophrys', 'collines', 4, 'epi', { nom: 'Ophrys abeille', latin: 'Ophrys apifera', c: '#e58fc0', miel: '#e8b0c0', note: 'Cette orchidée imite une abeille à s’y méprendre.', vers: 'Elle s’est déguisée en abeille\npour le bal.\nLes abeilles sont venues en fleurs.' }),
+  P('bourrache', 'cote', 1, 'capitule'), P('phacelie', 'cote', 1, 'boule'), P('robinier', 'cote', 2, 'arbre'),
+  P('oranger', 'cote', 3, 'arbre', { nom: 'Oranger', latin: 'Citrus sinensis', c: '#ffffff', miel: '#f5cf6a', note: 'Ses fleurs blanches embaument jusqu’à la plage. Miel doré, parfum d’agrume.', vers: 'Il porte en même temps\nla fleur et le fruit,\ncomme on dit bonjour et merci.' }),
+  P('lysmer', 'cote', 4, 'capitule', { nom: 'Lys de mer', latin: 'Pancratium maritimum', c: '#fdfdf6', miel: '#fdf6e0', note: 'Il pousse dans le sable et s’ouvre à la tombée du jour.', vers: 'Il a planté son bulbe\nau bord du bruit.\nIl écoute, tout blanc.' }),
+  P('saule', 'marais', 1, 'arbre'), P('reine', 'marais', 1, 'ombelle'), P('noisetier', 'marais', 1, 'arbre'),
+  P('menthe', 'marais', 2, 'boule', { nom: 'Menthe aquatique', latin: 'Mentha aquatica', c: '#b78fd8', miel: '#d9d08a', note: 'Elle parfume le pied de qui marche dessus. Miel frais et vif.', vers: 'On l’écrase sans la voir.\nElle répond\npar un grand courant d’air.' }),
+  P('nenuphar', 'marais', 4, 'nenuphar', { nom: 'Nénuphar', latin: 'Nymphaea alba', c: '#fff6fb', miel: '#f7e3ea', note: 'Il s’ouvre le matin et se referme le soir, au ras de l’eau.', vers: 'Une tasse blanche\nposée sur l’eau.\nLe jour y boit.' }),
+  P('prunellier', 'lande', 1, 'buisson'), P('aubepine', 'lande', 1, 'buisson'), P('lierre', 'lande', 1, 'buisson'), P('tilleul', 'lande', 2, 'arbre'),
+  P('bruyere', 'lande', 2, 'epi', { nom: 'Bruyère', latin: 'Calluna vulgaris', c: '#b8528e', miel: '#a8501e', note: 'Miel roux, épais comme une gelée, au goût de caramel.', vers: 'La lande a rouillé en rose.\nPersonne ne la repeint :\nc’est sa couleur de fête.' }),
+  P('chataignier', 'lande', 3, 'arbre', { nom: 'Châtaignier', latin: 'Castanea sativa', c: '#efe6a8', miel: '#6a3514', note: 'Un miel sombre et puissant, un peu amer.', vers: 'Il tient des siècles\navec des hérissons\nplein les poches.' }),
+];
+// Quand chaque plante fleurit : p printemps, e été, a automne, h hiver.
+export const SAISONS = [{ id: 'p', nom: 'Printemps', le: 'au printemps', nectar: 1.2 }, { id: 'e', nom: 'Été', le: 'en été', nectar: 1 }, { id: 'a', nom: 'Automne', le: 'en automne', nectar: .7 }, { id: 'h', nom: 'Hiver', le: 'en hiver', nectar: .35 }];
+const FLO = { pissenlit: 'pea', trefle: 'pe', colza: 'p', sainfoin: 'e', pommier: 'p', anemone: 'p', ronce: 'e', merisier: 'p', erable: 'p', miellat: 'ea', tussilage: 'hp', sauge: 'e', rhododendron: 'e', gentiane: 'ea', edelweiss: 'e', viperine: 'e', origan: 'ea', lavande: 'e', romarin: 'hp', ophrys: 'p', bourrache: 'pe', phacelie: 'ea', robinier: 'p', oranger: 'hp', lysmer: 'ea', saule: 'p', reine: 'e', noisetier: 'h', menthe: 'ea', nenuphar: 'e', prunellier: 'hp', aubepine: 'p', lierre: 'a', tilleul: 'e', bruyere: 'a', chataignier: 'e' };
+for (const p of PLANTES) p.s = [...FLO[p.id]].map(c => 'peah'.indexOf(c)).sort();
+export const PL = Object.fromEntries(PLANTES.map(p => [p.id, p]));
+
+// Accords : des mélanges qui valent moitié plus que la somme de leurs fleurs.
+const A = (nom, ...pl) => ({ nom, pl: pl.sort(), cle: pl.sort().join('+') });
+export const ACCORDS = [
+  A('Miel des Premiers Pas', 'pissenlit', 'trefle'), A('Or de la Vallée', 'colza', 'pissenlit', 'trefle'), A('Miel du Verger', 'pommier', 'merisier'), A('Sous-bois', 'anemone', 'ronce'),
+  A('Nuit de Forêt', 'miellat', 'ronce'), A('Haie Blanche', 'aubepine', 'prunellier'), A('Garrigue', 'lavande', 'romarin', 'origan'), A('Grand Bleu', 'viperine', 'bourrache', 'phacelie'),
+  A('Miel de Minuit', 'chataignier', 'miellat'), A('Feu de Lande', 'bruyere', 'chataignier'), A('Souffle Frais', 'menthe', 'tilleul'), A('Soleil d’Hiver', 'oranger', 'robinier'),
+  A('Miel des Cimes', 'rhododendron', 'gentiane'), A('Rosée du Marais', 'menthe', 'reine', 'saule'), A('Tisane du Soir', 'tilleul', 'sauge', 'origan'), A('Bal des Abeilles', 'ophrys', 'lavande'),
+  A('Neige Éternelle', 'edelweiss', 'gentiane', 'rhododendron'), A('Lune d’Eau', 'nenuphar', 'menthe'), A('Écume', 'lysmer', 'oranger'), A('Goûter d’Enfance', 'pommier', 'sainfoin', 'trefle'),
+  A('Quatre Vents', 'edelweiss', 'lysmer', 'nenuphar'), A('Miel Royal', 'edelweiss', 'ophrys', 'lysmer'), A('Route des Épices', 'romarin', 'oranger', 'chataignier'), A('Miel du Bout du Monde', 'nenuphar', 'ophrys', 'edelweiss'),
+];
+export const ACC = Object.fromEntries(ACCORDS.map(a => [a.cle, a]));
+
+// Bâtiments. l : côté en cases de 4 m. nb : combien par niveau de maison (1 à 8).
+export const BATS = {
+  maison: { nom: 'Maison', quoi: 'Débloque de nouveaux bâtiments.', l: 3, nb: [1, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 120, bois: 50 }, k: 2.25, t: 1.25 },
+  ruche: { nom: 'Ruche', quoi: 'Produit du nectar. Davantage à côté d’un jardin.', l: 1, nb: [2, 3, 4, 5, 6, 7, 8, 10], cout: { francs: 40, bois: 15 }, k: 2, t: .7 },
+  miellerie: { nom: 'Miellerie', quoi: 'Transforme fleurs et nectar en miel.', l: 2, nb: [1, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 60, bois: 30 }, k: 2.15, t: 1 },
+  scierie: { nom: 'Scierie', quoi: 'Produit du bois.', l: 2, nb: [0, 1, 1, 1, 1, 2, 2, 2], cout: { francs: 90, bois: 30 }, k: 2, t: .9 },
+  entrepot: { nom: 'Entrepôt', quoi: 'Stocke plus de nectar, bois et pierre.', l: 2, nb: [1, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 60, bois: 40 }, k: 2, t: .8 },
+  jardin: { nom: 'Jardin', quoi: 'Fait pousser ta fleur toute l’année et nourrit les ruches voisines.', l: 2, nb: [0, 1, 1, 2, 2, 3, 3, 4], cout: { francs: 110, bois: 40 }, k: 2, t: .8 },
+  carriere: { nom: 'Carrière', quoi: 'Produit de la pierre.', l: 2, nb: [0, 0, 1, 1, 1, 1, 2, 2], cout: { francs: 220, bois: 120 }, k: 2, t: .9 },
+  atelier: { nom: 'Atelier', quoi: 'Améliore ton équipement.', l: 2, nb: [0, 0, 1, 1, 1, 1, 1, 1], cout: { francs: 260, bois: 140 }, k: 2.1, t: 1 },
+  marche: { nom: 'Marché', quoi: 'Augmente le prix de tes miels.', l: 2, nb: [0, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 150, bois: 70 }, k: 2.1, t: .9 },
+  ouvrier: { nom: 'Logis de stagiaire', quoi: 'Loge un deuxième stagiaire : deux chantiers à la fois.', l: 1, nb: [0, 0, 0, 0, 1, 1, 1, 1], cout: { francs: 9000, bois: 2500, pierre: 800 }, k: 1, t: 60, max: 1 },
+  piege: { nom: 'Harpe à frelons', quoi: 'Protège les ruches voisines des frelons.', l: 1, nb: [0, 1, 2, 2, 3, 3, 4, 5], cout: { francs: 180, bois: 60 }, k: 2, t: .8, max: 1 },
+  fontaine: { nom: 'Fontaine', quoi: 'Décor. +15 de renom.', l: 1, nb: [1, 2, 2, 3, 3, 4, 4, 5], cout: { francs: 120 }, k: 1, t: .3, max: 1, decor: 15 },
+  massif: { nom: 'Massif fleuri', quoi: 'Décor. +5 de renom, aide les ruches voisines.', l: 1, nb: [3, 5, 8, 10, 12, 14, 16, 20], cout: { francs: 40 }, k: 1, t: .2, max: 1, decor: 5 },
+  lampe: { nom: 'Lanterne', quoi: 'Décor. +5 de renom.', l: 1, nb: [2, 4, 6, 8, 10, 12, 14, 16], cout: { francs: 30, bois: 10 }, k: 1, t: .2, max: 1, decor: 5 },
+  statue: { nom: 'Statue d’abeille', quoi: 'Décor. +60 de renom.', l: 1, nb: [0, 0, 1, 1, 1, 2, 2, 3], cout: { francs: 900, pierre: 200 }, k: 1, t: 2, max: 1, decor: 60 },
+};
+export const NIVEAU_MAX = 8;
+export const DUREES = [10, 90, 480, 2400, 9000, 21600, 36000, 57600]; // secondes, du niveau 1 au niveau 8
+export const EQUIP = {
+  bottes: { nom: 'Bottes', quoi: 'Tu cours plus vite.' }, besace: { nom: 'Besace', quoi: 'Tu ramasses davantage.' },
+  enfumoir: { nom: 'Enfumoir', quoi: 'Plus fort contre les frelons.' }, combi: { nom: 'Combinaison', quoi: 'Tu résistes mieux aux piqûres.' },
+};
+export const CONCOURS = [
+  { nom: 'Fête du village', note: 9, t: 20, francs: 120, gelee: 5, renom: 40, ech: 'Village' },
+  { nom: 'Foire de la région', note: 32, t: 180, francs: 500, gelee: 8, renom: 150, ech: 'Région' },
+  { nom: 'Championnat national', note: 52, t: 900, francs: 1400, gelee: 12, renom: 500, ech: 'Pays' },
+  { nom: 'Coupe d’Europe', note: 72, t: 3600, francs: 4500, gelee: 20, renom: 1300, ech: 'Europe' },
+  { nom: 'Grand Prix mondial', note: 88, t: 7200, francs: 11000, gelee: 30, renom: 2800, ech: 'Monde' },
+  { nom: 'Championnat du monde', note: 96, t: 14400, francs: 40000, gelee: 60, renom: 6000, ech: 'Monde' },
+];
+export const VILLES = [
+  { id: 'geneve', nom: 'Genève', x: 49, y: 31, k: 1.3, t: 600, cout: 1500 }, { id: 'marrakech', nom: 'Marrakech', x: 46.5, y: 40, k: 1.5, t: 1800, cout: 4000 },
+  { id: 'newyork', nom: 'New York', x: 28, y: 34, k: 1.7, t: 3600, cout: 9000 }, { id: 'rio', nom: 'Rio', x: 36.5, y: 66, k: 2, t: 7200, cout: 18000 },
+  { id: 'tokyo', nom: 'Tokyo', x: 86, y: 36, k: 2.3, t: 10800, cout: 32000 }, { id: 'sydney', nom: 'Sydney', x: 90, y: 72, k: 2.7, t: 18000, cout: 55000 },
+];
+const NOMS = ['Tom Berg', 'Lina Moreau', 'Pavel Novy', 'Ada Quist', 'Rosa Vidal', 'Kofi Amsa', 'Ines Calder', 'Yann Kerval', 'Mila Stern', 'Oto Lindh', 'Sara Benali', 'Hugo Ferrat', 'Nora Falk', 'Theo Galanis', 'Lucia Prado', 'Igor Malev', 'Aya Tanabe', 'Bruno Salvi', 'Freya Holm', 'Samir Haddad', 'Elsa Brandt', 'Diego Rojas', 'Mei Lanh', 'Oscar Wynn', 'Zoé Lambert', 'Karl Eberle', 'Amara Diop', 'Vera Sokol', 'Luis Tavora', 'Hana Mori', 'Erik Dahl', 'Priya Nair', 'Marco Bellini', 'Greta Olsen', 'Noah Reyes', 'Ilse Kramer', 'Tariq Aziri', 'Clara Winter', 'Reine Aurelia'];
+export const RIVAUX = NOMS.map((nom, i) => ({ nom, renom: Math.round(40 * Math.pow(1000, i / (NOMS.length - 1))) }));
+
+// ---------- L'équipe ----------
+export const MENTOR = { nom: 'Marcel', o: { peau: 1, poil: '#d8d4cc', haut: '#5f7f9a', bas: '#6b4a30', gilet: '#8a5a34', chapeau: 'paille', cc: '#c9503a', barbe: true } };
+export const STAGIAIRES = [
+  { nom: 'Léo', mot: 'Toujours partant.', o: { peau: 0, poil: '#d9a441', haut: '#4f8a5b', bas: '#4a5a78', gilet: '#d9a52c', chapeau: 'casque', cc: '#f5b301' } },
+  { nom: 'Inès', mot: 'Précise et rapide.', o: { femme: true, peau: 2, poil: '#2b1d14', haut: '#c9503a', bas: '#4a5a78', gilet: '#3f6fae', chapeau: 'casque', cc: '#e07a3c' } },
+  { nom: 'Malik', mot: 'Costaud et rieur.', o: { peau: 3, poil: '#1d1512', haut: '#3f6fae', bas: '#6b4a30', gilet: '#c9503a', chapeau: 'casque', cc: '#4f8a5b', barbe: true } },
+  { nom: 'Zoé', mot: 'Curieuse de tout.', o: { femme: true, peau: 0, poil: '#a8441e', haut: '#8a5fa8', bas: '#5a5a4a', gilet: '#4f8a5b', chapeau: 'casque', cc: '#8a5fa8' } },
+];
