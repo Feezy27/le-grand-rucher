@@ -20,37 +20,39 @@ export const PLANTES = [
   P('anemone', 'foret', 1, 'capitule'), P('ronce', 'foret', 1, 'buisson'), P('merisier', 'foret', 2, 'arbre'), P('erable', 'foret', 2, 'arbre'), P('miellat', 'foret', 3, 'sapin', { nom: 'Miellat de sapin' }),
   P('tussilage', 'montagne', 1, 'capitule'), P('sauge', 'montagne', 1, 'epi'),
   P('rhododendron', 'montagne', 2, 'buisson', { nom: 'Rhododendron', latin: 'Rhododendron ferrugineum', c: '#d8476f', miel: '#f3ead2', note: 'La rose des Alpes couvre les pentes au-dessus des derniers arbres. Son miel est presque blanc.', vers: 'La pente rougit\nd’être montée si haut\nsans s’être assise.' }),
-  P('gentiane', 'montagne', 3, 'capitule', { nom: 'Gentiane', latin: 'Gentiana acaulis', c: '#2742c8', miel: '#e4c98a', note: 'Un entonnoir bleu posé à même le sol, plus grand que la plante qui le porte.', vers: 'Un morceau de ciel\ntombé à l’envers.\nIl s’est rempli d’abeilles.' }),
-  P('edelweiss', 'montagne', 4, 'capitule', { nom: 'Edelweiss', latin: 'Leontopodium nivale', c: '#f4f3ea', miel: '#fbf4dc', note: 'Un manteau de feutre blanc contre le froid et le soleil des sommets.', vers: 'Étoile en laine.\nElle a mis son manteau\npour regarder la nuit.' }),
+  P('framboisier', 'montagne', 3, 'buisson', { nom: 'Framboisier', latin: 'Rubus idaeus', c: '#fbeff2', miel: '#f2dfb0', note: 'Dans les coupes de montagne, les abeilles l’adorent. Son miel clair est très doux.', vers: 'Il promet du rouge\navec une fleur blanche.\nIl tient toujours parole.' }),
+  P('epilobe', 'montagne', 4, 'epi', { nom: 'Épilobe', latin: 'Epilobium angustifolium', c: '#d1489a', miel: '#f8f0d4', note: 'Première à revenir après un incendie. Un miel presque blanc, rare et recherché.', vers: 'Après le feu,\nquelqu’un a planté\ndes flammes roses.' }),
   P('viperine', 'collines', 1, 'epi'), P('origan', 'collines', 1, 'boule'),
   P('lavande', 'collines', 2, 'epi', { nom: 'Lavande', latin: 'Lavandula angustifolia', c: '#7a5fd0', miel: '#f1dfa6', note: 'Un miel clair et crémeux, célèbre dans le monde entier.', vers: 'Des lignes bleues\napprises par cœur.\nLe vent les récite.' }),
   P('romarin', 'collines', 2, 'buisson', { nom: 'Romarin', latin: 'Salvia rosmarinus', c: '#8fa8e6', miel: '#f6ecc6', note: 'Il fleurit presque toute l’année dans la garrigue.', vers: 'Rosée de mer,\ndisait-on en latin.\nIl sent surtout le dimanche.' }),
-  P('ophrys', 'collines', 4, 'epi', { nom: 'Ophrys abeille', latin: 'Ophrys apifera', c: '#e58fc0', miel: '#e8b0c0', note: 'Cette orchidée imite une abeille à s’y méprendre.', vers: 'Elle s’est déguisée en abeille\npour le bal.\nLes abeilles sont venues en fleurs.' }),
+  P('thym', 'collines', 4, 'buisson', { nom: 'Thym sauvage', latin: 'Thymus vulgaris', c: '#d99ad2', miel: '#c98a3a', note: 'Le miel de garrigue le plus parfumé. Il ne coule que les bonnes années.', vers: 'Haut comme une main,\nil porte tout l’été\nsur son dos.' }),
   P('bourrache', 'cote', 1, 'capitule'), P('phacelie', 'cote', 1, 'boule'), P('robinier', 'cote', 2, 'arbre'),
   P('oranger', 'cote', 3, 'arbre', { nom: 'Oranger', latin: 'Citrus sinensis', c: '#ffffff', miel: '#f5cf6a', note: 'Ses fleurs blanches embaument jusqu’à la plage. Miel doré, parfum d’agrume.', vers: 'Il porte en même temps\nla fleur et le fruit,\ncomme on dit bonjour et merci.' }),
-  P('lysmer', 'cote', 4, 'capitule', { nom: 'Lys de mer', latin: 'Pancratium maritimum', c: '#fdfdf6', miel: '#fdf6e0', note: 'Il pousse dans le sable et s’ouvre à la tombée du jour.', vers: 'Il a planté son bulbe\nau bord du bruit.\nIl écoute, tout blanc.' }),
+  P('arbousier', 'cote', 4, 'arbre', { nom: 'Arbousier', latin: 'Arbutus unedo', c: '#fff3dc', miel: '#9a6228', note: 'Il fleurit quand tout s’arrête. Son miel d’hiver est rare, sombre et amer.', vers: 'Il fleurit en novembre,\nses fruits de l’an dernier\nencore à la main.' }),
   P('saule', 'marais', 1, 'arbre'), P('reine', 'marais', 1, 'ombelle'), P('noisetier', 'marais', 1, 'arbre'),
   P('menthe', 'marais', 2, 'boule', { nom: 'Menthe aquatique', latin: 'Mentha aquatica', c: '#b78fd8', miel: '#d9d08a', note: 'Elle parfume le pied de qui marche dessus. Miel frais et vif.', vers: 'On l’écrase sans la voir.\nElle répond\npar un grand courant d’air.' }),
-  P('nenuphar', 'marais', 4, 'nenuphar', { nom: 'Nénuphar', latin: 'Nymphaea alba', c: '#fff6fb', miel: '#f7e3ea', note: 'Il s’ouvre le matin et se referme le soir, au ras de l’eau.', vers: 'Une tasse blanche\nposée sur l’eau.\nLe jour y boit.' }),
+  P('bourdaine', 'marais', 4, 'buisson', { nom: 'Bourdaine', latin: 'Frangula alnus', c: '#e3ecb8', miel: '#8a4f22', note: 'Des fleurs si petites qu’on les manque. Les abeilles, jamais. Miel ambré, au goût de fruit cuit.', vers: 'Personne ne la regarde.\nElle bourdonne\ndu matin au soir.' }),
   P('prunellier', 'lande', 1, 'buisson'), P('aubepine', 'lande', 1, 'buisson'), P('lierre', 'lande', 1, 'buisson'), P('tilleul', 'lande', 2, 'arbre'),
   P('bruyere', 'lande', 2, 'epi', { nom: 'Bruyère', latin: 'Calluna vulgaris', c: '#b8528e', miel: '#a8501e', note: 'Miel roux, épais comme une gelée, au goût de caramel.', vers: 'La lande a rouillé en rose.\nPersonne ne la repeint :\nc’est sa couleur de fête.' }),
   P('chataignier', 'lande', 3, 'arbre', { nom: 'Châtaignier', latin: 'Castanea sativa', c: '#efe6a8', miel: '#6a3514', note: 'Un miel sombre et puissant, un peu amer.', vers: 'Il tient des siècles\navec des hérissons\nplein les poches.' }),
 ];
 // Quand chaque plante fleurit : p printemps, e été, a automne, h hiver.
-export const SAISONS = [{ id: 'p', nom: 'Printemps', le: 'au printemps', nectar: 1.2 }, { id: 'e', nom: 'Été', le: 'en été', nectar: 1 }, { id: 'a', nom: 'Automne', le: 'en automne', nectar: .7 }, { id: 'h', nom: 'Hiver', le: 'en hiver', nectar: .35 }];
-const FLO = { pissenlit: 'pea', trefle: 'pe', colza: 'p', sainfoin: 'e', pommier: 'p', anemone: 'p', ronce: 'e', merisier: 'p', erable: 'p', miellat: 'ea', tussilage: 'hp', sauge: 'e', rhododendron: 'e', gentiane: 'ea', edelweiss: 'e', viperine: 'e', origan: 'ea', lavande: 'e', romarin: 'hp', ophrys: 'p', bourrache: 'pe', phacelie: 'ea', robinier: 'p', oranger: 'hp', lysmer: 'ea', saule: 'p', reine: 'e', noisetier: 'h', menthe: 'ea', nenuphar: 'e', prunellier: 'hp', aubepine: 'p', lierre: 'a', tilleul: 'e', bruyere: 'a', chataignier: 'e' };
-for (const p of PLANTES) p.s = [...FLO[p.id]].map(c => 'peah'.indexOf(c)).sort();
+export const SAISONS = [{ id: 'p', nom: 'Printemps', le: 'au printemps', nectar: 1.4 }, { id: 'e', nom: 'Été', le: 'en été', nectar: 1.15 }, { id: 'a', nom: 'Automne', le: 'en automne', nectar: .7 }, { id: 'h', nom: 'Hiver', le: 'en hiver', nectar: 0 }];
+const FLO = { pissenlit: 'pea', trefle: 'pe', colza: 'p', sainfoin: 'e', pommier: 'p', anemone: 'p', ronce: 'e', merisier: 'p', erable: 'p', miellat: 'ea', tussilage: 'hp', sauge: 'e', rhododendron: 'e', framboisier: 'pe', epilobe: 'e', viperine: 'e', origan: 'ea', lavande: 'e', romarin: 'hp', thym: 'pe', bourrache: 'pe', phacelie: 'ea', robinier: 'p', oranger: 'p', arbousier: 'ah', saule: 'p', reine: 'e', noisetier: 'h', menthe: 'ea', bourdaine: 'pe', prunellier: 'p', aubepine: 'p', lierre: 'a', tilleul: 'e', bruyere: 'ea', chataignier: 'e' };
+// Ce que donne vraiment chaque plante. Pollen : les abeilles s'en nourrissent, mais n'en tirent pas de miel. Rare : un pot pur est un exploit, il faut trois fois plus de fleurs.
+const POLLEN = ['anemone', 'noisetier', 'reine', 'tussilage'], RARES = ['pommier', 'merisier', 'prunellier', 'aubepine', 'erable', 'saule', 'sauge', 'origan', 'menthe', 'bourrache', 'viperine'];
+for (const p of PLANTES) { p.pollen = POLLEN.includes(p.id); p.rare = RARES.includes(p.id); } for (const p of PLANTES) p.s = [...FLO[p.id]].map(c => 'peah'.indexOf(c)).sort();
 export const PL = Object.fromEntries(PLANTES.map(p => [p.id, p]));
 
 // Accords : des mélanges qui valent moitié plus que la somme de leurs fleurs.
 const A = (nom, ...pl) => ({ nom, pl: pl.sort(), cle: pl.sort().join('+') });
 export const ACCORDS = [
-  A('Miel des Premiers Pas', 'pissenlit', 'trefle'), A('Or de la Vallée', 'colza', 'pissenlit', 'trefle'), A('Miel du Verger', 'pommier', 'merisier'), A('Sous-bois', 'anemone', 'ronce'),
+  A('Miel des Premiers Pas', 'pissenlit', 'trefle'), A('Or de la Vallée', 'colza', 'pissenlit', 'trefle'), A('Miel du Verger', 'pommier', 'merisier'), A('Sous-bois', 'merisier', 'ronce'),
   A('Nuit de Forêt', 'miellat', 'ronce'), A('Haie Blanche', 'aubepine', 'prunellier'), A('Garrigue', 'lavande', 'romarin', 'origan'), A('Grand Bleu', 'viperine', 'bourrache', 'phacelie'),
-  A('Miel de Minuit', 'chataignier', 'miellat'), A('Feu de Lande', 'bruyere', 'chataignier'), A('Souffle Frais', 'menthe', 'tilleul'), A('Soleil d’Hiver', 'oranger', 'robinier'),
-  A('Miel des Cimes', 'rhododendron', 'gentiane'), A('Rosée du Marais', 'menthe', 'reine', 'saule'), A('Tisane du Soir', 'tilleul', 'sauge', 'origan'), A('Bal des Abeilles', 'ophrys', 'lavande'),
-  A('Neige Éternelle', 'edelweiss', 'gentiane', 'rhododendron'), A('Lune d’Eau', 'nenuphar', 'menthe'), A('Écume', 'lysmer', 'oranger'), A('Goûter d’Enfance', 'pommier', 'sainfoin', 'trefle'),
-  A('Quatre Vents', 'edelweiss', 'lysmer', 'nenuphar'), A('Miel Royal', 'edelweiss', 'ophrys', 'lysmer'), A('Route des Épices', 'romarin', 'oranger', 'chataignier'), A('Miel du Bout du Monde', 'nenuphar', 'ophrys', 'edelweiss'),
+  A('Miel de Minuit', 'chataignier', 'miellat'), A('Feu de Lande', 'bruyere', 'chataignier'), A('Souffle Frais', 'menthe', 'tilleul'), A('Soleil Doux', 'oranger', 'robinier'),
+  A('Miel des Cimes', 'rhododendron', 'framboisier'), A('Rosée du Marais', 'menthe', 'saule'), A('Tisane du Soir', 'tilleul', 'sauge', 'origan'), A('Bal des Abeilles', 'thym', 'lavande'),
+  A('Haute Estive', 'epilobe', 'framboisier', 'rhododendron'), A('Lune d’Eau', 'bourdaine', 'menthe'), A('Maquis', 'arbousier', 'oranger'), A('Goûter d’Enfance', 'pommier', 'sainfoin', 'trefle'),
+  A('Quatre Vents', 'epilobe', 'arbousier', 'bourdaine'), A('Miel Royal', 'epilobe', 'thym', 'arbousier'), A('Route des Épices', 'romarin', 'oranger', 'chataignier'), A('Miel du Bout du Monde', 'bourdaine', 'thym', 'epilobe'),
 ];
 export const ACC = Object.fromEntries(ACCORDS.map(a => [a.cle, a]));
 

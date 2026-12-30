@@ -3,9 +3,11 @@ import { REGIONS, REG, PLANTES, PL, ACC, BATS, DUREES, NIVEAU_MAX, EQUIP, CONCOU
 import { debutCommerce, avancerBoutique, avancerCommandes } from './commerce.js';
 export * from './commerce.js';
 export { NIVEAU_MAX };
+import { forme, avancerForme } from './hiver.js';
+export * from './hiver.js';
 import { bonusLieu, nivLieu, coffreJour, SECRETS } from './lieux.js';
 export * from './lieux.js';
-export const VERSION = 13, CASE = 4, BORD = 9;
+export const VERSION = 14, CASE = 4, BORD = 9;
 const oui = (texte = '', plus) => ({ ok: true, texte, ...plus }), non = texte => ({ ok: false, texte });
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 export const LOOK = { sexe: 0, corps: 1, peau: 1, yeux: 3, coiffure: 0, cheveux: 1, barbe: 0, chapeau: 2, tenue: 0, c1: 0, c2: 3, acc: 0 };
@@ -15,7 +17,7 @@ export function nouveau(nom = 'Camille', village = 'Bourdonnay', look = LOOK, t 
     fleurs: {}, vues: {}, miels: {}, renom: 0, prochain: 10, lots: [],
     bat: [{ id: 1, type: 'maison', niv: 1, x: -1, z: -5, maj: t }, { id: 2, type: 'ruche', niv: 1, x: 3, z: 0, maj: t - 150000 }, { id: 3, type: 'miellerie', niv: 1, x: -5, z: 0, maj: t }, { id: 4, type: 'entrepot', niv: 1, x: 3, z: -5, maj: t }],
     regions: Object.fromEntries(REGIONS.map(r => [r.id, { vue: r.id === 'vallee', niv: 0, maj: 0, nid: { pv: pvNid(r), renait: 0 }, coffres: 0, lieu: false, demande: 0 }])),
-    villes: {}, equip: { bottes: 1, besace: 1, enfumoir: 1, combi: 1 }, equipFin: null, concours: { gagnes: 0, cours: null }, quete: 0, pris: {}, vendu: 0, nids: 0, pas: 0, pos: null, an: 0, coupes: 0, mines: 0, vu: {}, equipe: [], attente: [], frelons: [], prochainNid: 0, ...debutCommerce(t), lieux: {}, sites: {}, mar: {}, act: 0 };
+    villes: {}, equip: { bottes: 1, besace: 1, enfumoir: 1, combi: 1 }, equipFin: null, concours: { gagnes: 0, cours: null }, quete: 0, pris: {}, vendu: 0, nids: 0, pas: 0, pos: null, an: 0, coupes: 0, mines: 0, vu: {}, equipe: [], attente: [], frelons: [], prochainNid: 0, ...debutCommerce(t), lieux: {}, sites: {}, mar: {}, act: 0, hiver: null, forme: {} };
 }
 export function hasard(e) { e.graine = (e.graine + 0x6D2B79F5) | 0; let t = e.graine; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 
@@ -93,7 +95,7 @@ const milieu = b => { const l = BATS[b.type].l / 2; return [b.x + l, b.z + l]; }
 export const PORTEE = 4.6;
 export const voisins = (e, b) => b.type !== 'ruche' ? [] : (e.bat || []).filter(q => (q.type === 'jardin' || q.type === 'massif') && q.niv && Math.hypot(milieu(q)[0] - milieu(b)[0], milieu(q)[1] - milieu(b)[1]) <= PORTEE);
 export const bonusRuche = (e, b) => Math.min(.75, voisins(e, b).reduce((a, q) => a + (q.type === 'jardin' ? .25 : .08), 0));
-export function debit(e, b, niv = b.niv) { if (!niv) return 0; if (b.type === 'jardin') return .5 * niv / PL[b.pl || 'trefle'].r ** 1.3; return (PAR_MIN[b.type]?.(niv) || 0) * (b.type === 'ruche' ? (1 + bonusRuche(e, b)) * (b.att ? .2 : 1) * (1 + bonusLieu(e, 'foret')) : 1); }
+export function debit(e, b, niv = b.niv) { if (!niv) return 0; if (b.type === 'jardin') return .5 * niv / PL[b.pl || 'trefle'].r ** 1.3; return (PAR_MIN[b.type]?.(niv) || 0) * (b.type === 'ruche' ? (1 + bonusRuche(e, b)) * (b.att ? .2 : 1) * (1 + bonusLieu(e, 'foret')) * (1 + forme(e)) : 1); }
 const HEURES = b => b.type === 'ruche' ? 2.5 : 4; // au-delà, plus rien ne rentre : il faut passer récolter
 const brut = (e, b, t) => { const d = debit(e, b); return Math.min(Math.max(d * HEURES(b) * 60, b.acc || 0), (b.acc || 0) + d * (b.type === 'ruche' ? minutes(e, b.maj, t) : Math.max(0, t - b.maj) / 60000)); };
 export const enAttente = (e, b, t) => b.fin && b.niv === 0 || !b.niv ? 0 : Math.floor(brut(e, b, t));
@@ -111,7 +113,8 @@ export function gagner(e, r, n) { if (r === 'gelee') { e.gelee += n; return n; }
 export const cleMiel = pl => [...pl].sort().join('+');
 export const plDe = cle => cle.split('+');
 const VAL = [0, 5, 11, 24, 60];
-export const valeur = cle => { const pl = plDe(cle), v = pl.reduce((s, p) => s + VAL[PL[p].r], 0) * (1 + .25 * (pl.length - 1)); return v * (ACC[cle] ? 1.5 : 1); };
+export const pureRare = pl => pl.length === 1 && !!PL[pl[0]].rare; // un miel pur de pommier, d'aubépine… : rare et cher
+export const valeur = cle => { const pl = plDe(cle), v = pl.reduce((s, p) => s + VAL[Math.min(4, PL[p].r + (pureRare(pl) ? 1 : 0))], 0) * (1 + .25 * (pl.length - 1)); return v * (ACC[cle] ? 1.5 : 1); };
 export const qualite = e => 1 + .1 * (Math.max(1, nivType(e, 'miellerie')) - 1);
 export const prix = (e, cle) => Math.round(valeur(cle) * qualite(e) * (1 + .06 * nivType(e, 'marche')));
 // Le marché se lasse : chaque pot vendu fait baisser le prix de ce miel, qui remonte en une heure ou deux. Il faut varier.
@@ -122,17 +125,17 @@ export const note = (e, cle) => Math.min(99, Math.round(100 * (1 - Math.exp(-val
 const de = n => (/^[aeiouyéèêh]/i.test(n) ? 'd’' : 'de ') + n.charAt(0).toLowerCase() + n.slice(1);
 export const nomMiel = cle => { if (ACC[cle]) return ACC[cle].nom; const n = plDe(cle).map(p => PL[p].nom); return n.length === 1 ? 'Miel ' + de(n[0]) : n.length === 2 ? `${n[0]} et ${n[1].toLowerCase()}` : `${n[0]}, ${n[1].toLowerCase()} et ${n[2].toLowerCase()}`; };
 export function couleurMiel(cle) { const c = [0, 0, 0], pl = plDe(cle); for (const p of pl) [1, 3, 5].forEach((i, k) => c[k] += parseInt(PL[p].miel.slice(i, i + 2), 16) ** 2 / pl.length); return `rgb(${c.map(v => Math.round(Math.sqrt(v))).join(',')})`; }
-export const FLEURS = 3;
+export const FLEURS = 3, fleursPour = pl => pureRare(pl) ? 9 : FLEURS, fleurUtile = (e, k) => (e.fleurs[k] || 0) >= FLEURS && !PL[k].pollen;
 export const nbCuves = e => 1 + Math.floor(nivType(e, 'miellerie') / 2), nbPots = e => 3 + nivType(e, 'miellerie');
 export const nectarMiel = (e, cle) => Math.round(7 * nbPots(e) * plDe(cle).reduce((s, p) => s + [0, 1, 1.7, 3, 5][PL[p].r], 0) * Math.pow(1.35, nivType(e, 'miellerie') - 1)); // un grand miel boit beaucoup de nectar
 export const dureeMiel = (e, cle, k = 1) => Math.round([0, 12, 45, 150, 420][Math.max(...plDe(cle).map(p => PL[p].r))] * plDe(cle).length ** .5 * (1 - .06 * (nivType(e, 'miellerie') - 1)) * (1 - bonusLieu(e, 'marais')) * k ** .6); // une grosse cuvée va plus vite que plusieurs petites
 // Combien de fois la recette, au plus, avec les fleurs et le nectar en stock ?
-export const maxMiel = (e, pl) => pl.length ? Math.max(0, Math.floor(Math.min(...pl.map(p => (e.fleurs[p] || 0) / FLEURS), e.res.nectar / nectarMiel(e, cleMiel(pl))))) : 0;
+export const maxMiel = (e, pl) => pl.length && !pl.some(p => PL[p].pollen) ? Math.max(0, Math.floor(Math.min(...pl.map(p => (e.fleurs[p] || 0) / fleursPour(pl)), e.res.nectar / nectarMiel(e, cleMiel(pl))))) : 0;
 export function peutMiel(e, pl) {
   if (!pl.length) return 'Choisis une fleur'; if (e.lots.length >= nbCuves(e)) return 'Toutes les cuves sont prises';
-  const p = pl.find(q => (e.fleurs[q] || 0) < FLEURS); if (p) return `Il te faut ${FLEURS} × ${PL[p].nom}`; const n = nectarMiel(e, cleMiel(pl)); return e.res.nectar < n ? `Il te faut ${n} de nectar` : '';
+  const po = pl.find(q => PL[q].pollen); if (po) return `${PL[po].nom} : du pollen, mais pas de miel`; const f = fleursPour(pl), p = pl.find(q => (e.fleurs[q] || 0) < f); if (p) return `Il te faut ${f} × ${PL[p].nom}`; const n = nectarMiel(e, cleMiel(pl)); return e.res.nectar < n ? `Il te faut ${n} de nectar` : '';
 }
-export function preparer(e, pl, t, k = 1) { const r = peutMiel(e, pl); if (r) return non(r); const cle = cleMiel(pl); k = borne(Math.floor(k) || 1, 1, maxMiel(e, pl)); for (const p of pl) e.fleurs[p] -= FLEURS * k; e.res.nectar -= nectarMiel(e, cle) * k; const l = { id: e.prochain++, cle, n: nbPots(e) * k, debut: t, fin: t + dureeMiel(e, cle, k) * 1000 }; e.lots.push(l); return oui('', { l }); }
+export function preparer(e, pl, t, k = 1) { const r = peutMiel(e, pl); if (r) return non(r); const cle = cleMiel(pl); k = borne(Math.floor(k) || 1, 1, maxMiel(e, pl)); for (const p of pl) e.fleurs[p] -= fleursPour(pl) * k; e.res.nectar -= nectarMiel(e, cle) * k; const l = { id: e.prochain++, cle, n: nbPots(e) * k, debut: t, fin: t + dureeMiel(e, cle, k) * 1000 }; e.lots.push(l); return oui('', { l }); }
 export function sortir(e, l, t) { // mettre en pots
   if (l.fin > t) return non(''); e.lots = e.lots.filter(q => q !== l); const neuf = !e.miels[l.cle]; const m = e.miels[l.cle] ||= { n: 0, t }; m.n += l.n; e.cire += Math.ceil(l.n / 3); if (neuf) e.renom += Math.round(valeur(l.cle) * .5); return oui('', { neuf, cle: l.cle, n: l.n });
 }
@@ -217,7 +220,7 @@ export function resultat(e, t) {
 // La recette la plus simple qui suffirait au jury, parmi les plantes déjà trouvées.
 let memo = '', conseilM = null;
 export function conseil(e, t = Date.now()) { // d'abord avec ce qui est en stock ou en fleur, sinon avec toutes les plantes connues
-  const but = concours(e).note, l = Object.keys(e.vues).sort(), la = l.filter(p => (e.fleurs[p] || 0) >= FLEURS || enFleur(e, p, t)), cle = l.join() + '|' + la.join() + but + qualite(e); if (cle === memo) return conseilM; memo = cle;
+  const but = concours(e).note, l = Object.keys(e.vues).filter(p => !PL[p].pollen).sort(), la = l.filter(p => (e.fleurs[p] || 0) >= FLEURS || enFleur(e, p, t)), cle = l.join() + '|' + la.join() + but + qualite(e); if (cle === memo) return conseilM; memo = cle;
   const chercher = l => { const v = [...l].sort((a, b) => PL[b].r - PL[a].r).slice(0, 24).sort(); let b = null, sc = -1; const voir = l => { const n = note(e, cleMiel(l)), q = n >= but ? 1000 - l.reduce((s, p) => s + PL[p].r ** 2 * 8, 0) - l.length * 5 : n; if (q > sc) { sc = q; b = { pl: l, note: n, ok: n >= but }; } }; v.forEach((x, i) => { voir([x]); for (let j = i + 1; j < v.length; j++) { voir([x, v[j]]); for (let k = j + 1; k < v.length; k++) voir([x, v[j], v[k]]); } }); return b; };
   const a = chercher(la); return conseilM = a?.ok ? a : chercher(l);
 }
@@ -227,7 +230,7 @@ export const titre = e => { const r = rang(e), f = e.look.sexe === 1; return r =
 
 // ---------- Le temps qui passe, même jeu fermé ----------
 export function avancer(e, t) {
-  const ev = [];
+  const ev = []; avancerForme(e, t);
   for (let k = 0; k < 400; k++) { // les chantiers dans l'ordre : chacun libère la place du suivant
     const b = e.bat.filter(q => q.fin && q.fin <= t).sort((p, q) => p.fin - q.fin)[0]; if (!b) break; const fin = b.fin; solder(e, fin); if (b.type !== 'ruche' && b.niv && debit(e, b)) { b.acc = brut(e, b, fin); }
     b.fin = 0; b.niv++; b.maj = fin; e.renom += BATS[b.type].decor || 4 * b.niv * b.niv; const s = e.equipe.length ? [...e.equipe].sort((p, q) => p.xp - q.xp)[0] : null; if (s) s.xp++; if (b.type === 'piege' || b.type === 'ruche') harceler(e, fin); ev.push({ t: 'bat', b, niv: b.niv }); suivants(e, fin);
@@ -244,7 +247,13 @@ export function avancer(e, t) {
 }
 function suivants(e, t) { while (e.attente.length && chantiers(e).length < ouvriers(e)) { const b = e.bat.find(q => q.id === e.attente[0]); e.attente.shift(); if (b) lancer(e, b, t); } }
 // JSON ne connaît pas l'infini : les coffres ouverts reviennent en null.
-export function relire(s) { const e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); if (e.version === 11) commerce(e); if (e.version === 12) secrets(e); return e.version === VERSION ? e : null; }
+export function relire(s) { const e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); if (e.version === 11) commerce(e); if (e.version === 12) secrets(e); if (e.version === 13) return vraisMiels(e); return e.version === VERSION ? e : null; }
+// Version 14 : des miels comme dans la vraie vie, et un hiver bien rempli. Cinq fleurs sans nectar laissent la place à de vraies plantes à miel.
+const REMPLACE = { gentiane: 'framboisier', edelweiss: 'epilobe', ophrys: 'thym', lysmer: 'arbousier', nenuphar: 'bourdaine' };
+function vraisMiels(a) {
+  const inf = Object.keys(a.pris).filter(k => a.pris[k] === Infinity), mot = s => s.replace(/gentiane|edelweiss|ophrys|lysmer|nenuphar/g, m => REMPLACE[m]).replace(/[a-z]+(\+[a-z]+)+/g, m => m.split('+').sort().join('+'));
+  const e = JSON.parse(mot(JSON.stringify(a))); for (const k of inf) e.pris[mot(k)] = Infinity; e.version = 14; Object.assign(e, { hiver: null, forme: {} }); e.cmd.l = e.cmd.l.filter(q => !(q.k[0] === 'f' && PL[q.k.slice(2)]?.pollen)); if (passe(e, 'foret')) e.neuf14 = 1; return e;
+}
 // Version 13 : les lieux secrets s'ouvrent, l'île se peuple.
 const AVANT13 = ['fleur', 'nectar', 'miel1', 'stock', 'vendre', 'vue', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'trophee', 'foret', 'couper', 'maison2', 'stagiaire', 'scierie', 'nid', 'piege', 'boutique', 'rayon', 'rucher1', 'miels6', 'commande', 'foire', 'maison3', 'equip', 'bougie', 'regions3', 'miner', 'plantes15', 'national', 'comptoir', 'ile', 'maison5', 'stagiaire2', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
 function secrets(e) { e.version = 13; const q = AVANT13[e.quete]; e.quete = q ? RANGQ[q] : QUETES.length; Object.assign(e, { lieux: {}, sites: {}, mar: {}, act: 0 }); if (passe(e, 'foret')) e.neuf13 = 1; if (e.pos && Math.hypot(e.pos[0], e.pos[1]) > 60) e.pos = null; }

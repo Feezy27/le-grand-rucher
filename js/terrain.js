@@ -8,7 +8,7 @@ const ETANG = [-104, 66]; // la mare aux canards
 const C = REGIONS.map(r => r.c);
 function poids(x, z) { // part de chaque région en ce point
   const wx = x + (bruit(x * .02, z * .02) - .5) * 52, wz = z + (bruit(x * .02 + 40, z * .02 + 9) - .5) * 52;
-  const d = C.map(c => Math.hypot(wx - c[0], wz - c[1])), m = Math.min(...d), w = d.map(v => Math.exp((m - v) / 12)), s = w.reduce((a, b) => a + b); return w.map(v => v / s);
+  const w = [0, 0, 0, 0, 0, 0, 0]; let m = 1e9, s = 0; for (let i = 0; i < 7; i++) { const a = wx - C[i][0], b = wz - C[i][1], d = w[i] = Math.sqrt(a * a + b * b); if (d < m) m = d; } for (let i = 0; i < 7; i++) { const u = (m - w[i]) / 12; s += w[i] = u < -30 ? 0 : Math.exp(u); } for (let i = 0; i < 7; i++) w[i] /= s; return w;
 }
 export function region(x, z) { const w = poids(x, z); let k = 0; for (let i = 1; i < 7; i++) if (w[i] > w[k]) k = i; return REGIONS[k]; }
 export const LIEUX = Object.fromEntries(REGIONS.slice(1).map(r => { const d = Math.hypot(...r.c), u = [r.c[0] / d, r.c[1] / d], p = [-u[1], u[0]], v = (a, b) => [r.c[0] + u[0] * a + p[0] * b, r.c[1] + u[1] * a + p[1] * b];
@@ -64,7 +64,7 @@ export function peupler(sol, leger) {
   const tirer = (reg, ok, max = 215) => { const c = REG0[reg]; for (let k = 0; k < 900; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * max, x = c[0] + Math.cos(a) * d, z = c[1] + Math.sin(a) * d; if (region(x, z).id === reg && libreC(x, z) && ok(x, z, y(x, z))) return [x, z]; } return null; };
   // plantes : les rares loin des chemins
   O.spots.push({ id: 'p0', pl: 'pissenlit', x: 5, z: 43, k: 0 });
-  for (const p of PLANTES) { const n = [0, 11, 8, 6, 3][p.r]; for (let i = 0; i < n; i++) { const q = tirer(p.reg, (x, z, h) => { if (!hors(x, z, 2) || pres(x, z, 9)) return false; if (p.id === 'nenuphar') return h < -.25 && h > -1; if (p.id === 'lysmer') return h > .7 && h < 2.6 && z > 470; if (p.id === 'edelweiss') return h > 36; if (p.r === 4 && chemin(x, z) < 44) return false; return h > 1.1 && pente(x, z) < .75; }, p.reg === 'vallee' ? (i < 6 ? 120 : 200) : 205); if (q) O.spots.push({ id: `${p.id}${i}`, pl: p.id, x: q[0], z: q[1], k: O.spots.length }); } }
+  for (const p of PLANTES) { const n = [0, 11, 8, 6, 3][p.r]; for (let i = 0; i < n; i++) { const q = tirer(p.reg, (x, z, h) => { if (!hors(x, z, 2) || pres(x, z, 9)) return false; if (p.id === 'epilobe') return h > 24 && pente(x, z) < .8; if (p.r === 4 && chemin(x, z) < 44) return false; return h > 1.1 && pente(x, z) < .75; }, p.reg === 'vallee' ? (i < 6 ? 120 : 200) : 205); if (q) O.spots.push({ id: `${p.id}${i}`, pl: p.id, x: q[0], z: q[1], k: O.spots.length }); } }
   O.sousbois = []; const planter = (t, x, z, reg, s) => O.arbres.push({ t, x, z, s: s || 1.5 + r() * 1.1, rot: r() * 6.28, reg, v: r() }), arbreOk = (x, z) => hors(x, z, 1) && libreC(x, z) && !pres(x, z, 4.5) && !O.bois.some(q => Math.hypot(q.x - x, q.z - z) < 4) && !O.pierre.some(q => Math.hypot(q.x - x, q.z - z) < 4) && !O.coffres.some(q => Math.hypot(q.x - x, q.z - z) < 4) && !O.arbres.some(q => Math.abs(q.x - x) < 2.6 && Math.abs(q.z - z) < 2.6);
   for (const g of REGIONS) {
     // Petit bois et cailloux près du village ; les vrais arbres à couper sont en forêt, les filons en montagne.

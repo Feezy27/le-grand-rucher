@@ -110,7 +110,7 @@ export function decorer(m) {
   const cf = Object.keys(fl); for (let i = 0; i < (leger ? 1500 : 3200); i++) { const a = r() * 6.283, d = 60 + Math.sqrt(r()) * 530, x = cos(a) * d, z = sin(a) * d, n = bruit(x * .03 + 11, z * .03 + 4); if (!ok(x, z)) continue; if (n > .6) fl[cf[floor(bruit(x * .02, z * .02 + 50) * 3.99)]].push({ x, z, rot: r() * 6, s: 1 + r() * .6 }); else if (n < .36) bu.push({ x, z, rot: r() * 6, s: .6 + r() * .9 }); }
   paves(bu, geo('buisson'), m.matF, !leger); paves(fo, geo('fougere'), m.matP, false, court); paves(ch, geo('champignon'), m.mat, false, court); for (const c in fl) if (fl[c].length) paves(fl[c], geo('fleurs', c), m.matP, false, court);
   // Des lampadaires sur la route qui mène aux villages
-  const la = []; ROUTES.slice(0, 6).forEach(R => { for (let i = 9; i < R.p.length - 8; i += 11) { const [a, b] = [R.p[i - 1], R.p[i]], L = hypot(b[0] - a[0], b[1] - a[1]), x = b[0] - (b[1] - a[1]) / L * 3.7, z = b[1] + (b[0] - a[0]) / L * 3.7; if (eauDouce(x, z) > 10 && m.y(x, z) > 1) la.push({ x, z }); } }); paves(la, geo('lampe'), m.mat, false);
+  const la = []; ROUTES.slice(0, 6).forEach(R => { for (let i = 9; i < R.p.length - 8; i += 11) { const [a, b] = [R.p[i - 1], R.p[i]], L = hypot(b[0] - a[0], b[1] - a[1]), x = b[0] - (b[1] - a[1]) / L * 3.7, z = b[1] + (b[0] - a[0]) / L * 3.7; if (eauDouce(x, z) > 10 && m.y(x, z) > 1) la.push({ x, z }); } }); paves(la, geo('lampe'), m.mat, false); m.lampes = la;
   m.voyageurs = new Voyageurs(m);
 }
 

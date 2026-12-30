@@ -1,7 +1,7 @@
 // Formes simples, colorées par sommet, soudées en un seul maillage.
 import * as T from './three.module.min.js';
 import { smooth, bruit } from './util.js';
-export const uni = { temps: { value: 0 }, vent: { value: .5 }, neige: { value: 0 }, roux: { value: 0 } };
+export const uni = { temps: { value: 0 }, vent: { value: .5 }, neige: { value: 0 }, roux: { value: 0 }, nuit: { value: 0 }, pres: { value: new T.Vector2(1e6, 1e6) }, rPres: { value: 0 } };
 const V = new T.Vector3();
 export const C = h => new T.Color(h);
 export function teinter(geo, coul, f) {
@@ -16,7 +16,7 @@ export function souder(liste) {
 }
 export const mettre = (g, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) => { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); g.translate(x, y, z); return g; };
 export const boite = (l, h, p, x, y, z, c, ry = 0, rx = 0, rz = 0) => teinter(mettre(new T.BoxGeometry(l, h, p), x, y, z, ry, rx, rz), c);
-export const cyl = (r1, r2, h, x, y, z, c, n = 8, ry = 0, rx = 0, rz = 0) => teinter(mettre(new T.CylinderGeometry(r1, r2, h, n), x, y, z, ry, rx, rz), c);
+export const cyl = (r1, r2, h, x, y, z, c, n = 8, ry = 0, rx = 0, rz = 0) => teinter(mettre(new T.CylinderGeometry(r1, r2, h, fin ? n : Math.min(n, 4)), x, y, z, ry, rx, rz), c);
 export const cone = (r, h, x, y, z, c, n = 8, f) => teinter(mettre(new T.ConeGeometry(r, h, n), x, y, z), c, f);
 export const sphere = (r, x, y, z, c, d = 1, sy = 1, f) => { const g = new T.IcosahedronGeometry(r, d); g.scale(1, sy, 1); g.translate(x, y, z); return teinter(g, c, f); };
 export const tore = (r, e, x, y, z, c, rx = Math.PI / 2, n = 14) => teinter(mettre(new T.TorusGeometry(r, e, 5, n), x, y, z, 0, rx), c);
@@ -24,15 +24,17 @@ export function toit(l, h, p, x, y, z, c, ry = 0) {
   const a = l / 2, b = p / 2, v = [-a,0,b, a,0,b, a,h,0, -a,0,b, a,h,0, -a,h,0, a,0,-b, -a,0,-b, -a,h,0, a,0,-b, -a,h,0, a,h,0, a,0,b, a,0,-b, a,h,0, -a,0,-b, -a,0,b, -a,h,0];
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); g.rotateY(ry); g.translate(x, y, z); return teinter(g, c);
 }
+let fin = 1; // 0 : formes allégées, pour ce qui est loin
+export const alleger = f => { fin = 0; const g = f(); fin = 1; return g; };
 export function boule(r, detail, graine, x = 0, y = 0, z = 0, ec = .22, sy = 1) {
-  const g = new T.IcosahedronGeometry(r, detail), p = g.attributes.position;
+  const g = new T.IcosahedronGeometry(r, fin ? detail : 0), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i); const k = 1 + (bruit(V.x * 2.3 + graine, V.y * 2.3 + V.z * 1.7) - .5) * ec * 2; p.setXYZ(i, V.x * k, V.y * k * sy, V.z * k); }
   g.computeVertexNormals(); g.translate(x, y, z); return g;
 }
 // Une matière pour tout : balancement du vent, feuilles qui roussissent en automne, neige sur le dessus en hiver.
-export function matiere(opt = {}, balance = 0, dehors = true) {
+export function matiere(opt = {}, balance = 0, dehors = true, loin = false) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...opt }); if (!balance && !dehors) return m;
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uTemps: uni.temps, uVent: uni.vent, uNeige: uni.neige, uRoux: uni.roux }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTemps,uVent;varying vec3 vMo;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uTemps: uni.temps, uVent: uni.vent, uNeige: uni.neige, uRoux: uni.roux, uNuit: uni.nuit, uPres: uni.pres, uRPres: uni.rPres }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTemps,uVent,uRPres;uniform vec2 uPres;varying vec3 vMo;').replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 ip=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
         vMo=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
@@ -40,12 +42,15 @@ export function matiere(opt = {}, balance = 0, dehors = true) {
         vec3 ip=vec3(0.);
         vMo=(modelMatrix*vec4(position,1.)).xyz;
       #endif
-      ${balance ? `transformed.x+=${balance.toFixed(3)}*uVent*max(0.,position.y)*sin(uTemps*1.5+ip.x*.35+ip.z*.2+position.y);` : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNeige,uRoux;varying vec3 vMo;' + SUD).replace('#include <color_fragment>', `#include <color_fragment>
+      ${balance ? `transformed.x+=${balance.toFixed(3)}*uVent*max(0.,position.y)*sin(uTemps*1.5+ip.x*.35+ip.z*.2+position.y);` : ''}
+      ${loin ? 'if(distance(ip.xz,uPres)<uRPres)transformed=vec3(0.);' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNeige,uRoux,uNuit;varying vec3 vMo;' + SUD).replace('#include <color_fragment>', `#include <color_fragment>
       ${balance ? `{vec3 k=diffuseColor.rgb;float v=smoothstep(.02,.12,k.g-max(k.r,k.b))*smoothstep(-.03,.03,k.r-k.b)*uRoux*sud(vMo.z);float l=dot(k,vec3(.3,.6,.1));float h=fract(sin(dot(floor(vMo.xz*.22),vec2(12.9,78.2)))*43758.5);diffuseColor.rgb=mix(k,l*mix(vec3(2.5,1.15,.25),vec3(2.3,.7,.3),h),v*.9);}` : ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {float fe=1.-smoothstep(.015,.04,distance(vColor,vec3(.212,.468,.624))),la=1.-smoothstep(.03,.07,min(distance(vColor,vec3(1.,.745,.254)),distance(vColor,vec3(1.,.815,.392))));totalEmissiveRadiance+=vec3(1.,.56,.13)*uNuit*(fe*1.1+la*1.5);diffuseColor.rgb*=1.-.8*uNuit*fe;}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      {vec3 wn=inverseTransformDirection(normal,viewMatrix);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.95,1.),smoothstep(.3,.62,wn.y)*uNeige*sud(vMo.z));}`); };
-  m.customProgramCacheKey = () => 'c' + balance + (opt.side || 0) + dehors; return m;
+      {vec3 wn=inverseTransformDirection(normal,viewMatrix);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.95,1.),smoothstep(.55,.97,wn.y)*uNeige*sud(vMo.z));}`); };
+  m.customProgramCacheKey = () => 'c' + balance + (opt.side || 0) + dehors + loin; return m;
 }
 // Il ne neige pas sur la côte, tout au sud.
 export const SUD = 'float sud(float z){return 1.-smoothstep(300.,400.,z);}';
@@ -57,7 +62,7 @@ export const ARBRES = {
   feuillu: (c = '#6fa83f') => souder([cyl(.12, .24, 2.2, 0, 1, 0, TR, 6), feuil(c, [[1.25, 0, 2.7, 0], [.95, .8, 2.3, .3], [.9, -.7, 2.4, -.4], [.85, .1, 3.5, -.2]])]),
   cypres: () => souder([cyl(.1, .14, .6, 0, .3, 0, TR, 5), teinter(boule(.62, 1, 3, 0, 2.5, 0, .12, 3.6), '#476b42', bas(.4, 4.6, .55))]),
   olivier: () => souder([cyl(.16, .3, 1.3, 0, .6, 0, '#7d6a52', 5, 0, 0, .15), feuil('#94a878', [[.95, -.2, 1.9, 0, .8], [.75, .6, 1.75, .3, .8], [.7, -.7, 1.7, -.3, .8]], .9, 2.6)]),
-  palmier: () => { const l = []; for (let i = 0; i < 6; i++) l.push(cyl(.13, .16, .66, i * i * .035, .3 + i * .6, 0, i % 2 ? '#9b7b52' : '#8a6b45', 6)); for (let i = 0; i < 8; i++) { const a = i * .785, g = new T.BufferGeometry(), v = []; const P = [[0, 0, 0], [.75, .32, .3], [1.5, .1, .27], [2.15, -.55, 0]]; for (let k = 0; k < 3; k++) { const p = P[k], q = P[k + 1]; v.push(p[0], p[1], -p[2], p[0], p[1], p[2], q[0], q[1], q[2], p[0], p[1], -p[2], q[0], q[1], q[2], q[0], q[1], -q[2]); } g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); g.rotateY(a); g.translate(.95, 3.6, 0); l.push(teinter(g, '#5f9e46', (t, x, y) => t.multiplyScalar(.75 + .3 * smooth(2.8, 4, y)))); } l.push(sphere(.17, .8, 3.45, .2, '#8a5a2c', 0), sphere(.17, 1.12, 3.45, -.1, '#8a5a2c', 0)); return souder(l); },
+  palmier: () => { const l = []; for (let i = 0; i < 6; i++) l.push(cyl(.14, .165, .72, i * i * .035, .3 + i * .6, 0, i % 2 ? '#9b7b52' : '#8a6b45', 6, 0, 0, -Math.atan(i * .07 / .6))); for (let i = 0; i < 8; i++) { const a = i * .785, g = new T.BufferGeometry(), v = []; const P = [[0, 0, 0], [.75, .32, .3], [1.5, .1, .27], [2.15, -.55, 0]]; for (let k = 0; k < 3; k++) { const p = P[k], q = P[k + 1]; v.push(p[0], p[1], -p[2], p[0], p[1], p[2], q[0], q[1], q[2], p[0], p[1], -p[2], q[0], q[1], q[2], q[0], q[1], -q[2]); } g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); g.rotateY(a); g.translate(.95, 3.6, 0); l.push(teinter(g, '#5f9e46', (t, x, y) => t.multiplyScalar(.75 + .3 * smooth(2.8, 4, y)))); } l.push(sphere(.17, .8, 3.45, .2, '#8a5a2c', 0), sphere(.17, 1.12, 3.45, -.1, '#8a5a2c', 0)); return souder(l); },
   pin: () => souder([cyl(.12, .24, 3, .1, 1.4, 0, '#8a5f43', 5, 0, 0, -.06), feuil('#5c8a4c', [[1.15, .1, 3.2, 0, .5], [.85, .9, 3, .3, .5], [.8, -.7, 3.05, -.3, .5]], 2.4, 3.6)]),
   pleureur: () => souder([cyl(.16, .3, 2.1, 0, 1, 0, '#6d5c42', 6), feuil('#90ae5e', [[1.15, 0, 2.8, 0, .7]], 1.6, 3.4), Array.from({ length: 11 }, (_, i) => { const a = i * .571, r = 1.15; const g = new T.ConeGeometry(.3, 2.1, 4); g.rotateX(Math.PI); g.translate(Math.cos(a) * r, 1.75, Math.sin(a) * r); return teinter(g, '#90ae5e', bas(.4, 2.8)); })]),
   bouleau: () => souder([cyl(.08, .13, 2.8, 0, 1.4, 0, '#e8e4da', 5), [.6, 1.1, 1.7, 2.1].map((y, i) => boite(.2, .06, .2, 0, y, 0, '#4a463f', i)), feuil('#a8b94c', [[.72, 0, 3, 0, 1.25], [.55, .4, 2.4, .2, 1.2], [.52, -.4, 2.6, -.2, 1.2]], 1.6, 3.8)]),
@@ -69,7 +74,7 @@ const tigeV = (x, z, h, c = '#5e8a3e') => cyl(.025, .035, h, x, h / 2, z, c, 4);
 const feuilles = (r, n = 8, c = '#5d9140') => petite(n, r, (x, z, i, k) => { const g = new T.ConeGeometry(.13, .55 + k * .3, 3); g.rotateZ((k - .5) * 1.3); g.rotateY(i * 1.7); g.translate(x, .22, z); return teinter(g, c); });
 // La même plante hors saison : du vert, sans une fleur.
 export function plante3DVerte(p) {
-  if (p.f === 'arbre') return ARBRES.feuillu('#82a857'); if (p.f === 'sapin') return ARBRES.sapin(); if (p.f === 'nenuphar') return souder(petite(8, 1.7, (x, z, i, k) => { const g = new T.CircleGeometry(.42 + k * .2, 9, .3, 5.7); g.rotateX(-Math.PI / 2); g.rotateY(i * 2); g.translate(x, .03, z); return teinter(g, '#4d8a52'); }));
+  if (p.f === 'arbre') return ARBRES.feuillu('#82a857'); if (p.f === 'sapin') return ARBRES.sapin();
   return p.f === 'buisson' ? souder([[.6, 0, .45, 0], [.5, .6, .4, .3], [.5, -.5, .4, -.35]].map(([r, x, y, z], i) => teinter(boule(r, 1, i * 5, x, y, z, .22), '#5f8450', bas(0, 1.2)))) : souder([feuilles(.8, 7)]);
 }
 export function plante3D(p) {
@@ -79,10 +84,9 @@ export function plante3D(p) {
     case 'boule': return souder([feuilles(1.05, 10), petite(11, 1.05, (x, z, i, k) => { const h = .4 + k * .45; return [tigeV(x, z, h), sphere(.15, x, h + .06, z, c, 0, 1, (t, X, Y) => t.multiplyScalar(.85 + (Y - h) * .7))]; }).flat()]);
     case 'epi': return souder([feuilles(.95, 9, p.id === 'lavande' ? '#8fa58a' : '#5d9140'), petite(12, 1, (x, z, i, k) => { const h = .55 + k * .5; return [tigeV(x, z, h), cyl(.045, .1, .5, x, h + .15, z, c, 6), cyl(.02, .06, .16, x, h + .46, z, c, 5)]; }).flat()]);
     case 'ombelle': return souder([feuilles(1, 9), petite(8, 1, (x, z, i, k) => { const h = .75 + k * .5; return [tigeV(x, z, h, '#8a5f4c'), sphere(.23, x, h + .05, z, c, 0, .5), sphere(.14, x + .18, h - .04, z + .05, c, 0, .6)]; }).flat()]);
-    case 'buisson': return souder([[[.75, 0, .6, 0], [.6, .7, .5, .3], [.6, -.6, .5, -.35], [.5, .1, .5, .8]].map(([r, x, y, z], i) => teinter(boule(r, 1, i * 5, x, y, z, .22), p.id === 'romarin' ? '#7f9a7c' : '#4f8040', bas(0, 1.2))), Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, u = .15 + .85 * h7(i), R = 1.22 * Math.sqrt(1 - u * u * .7); return sphere(.12, Math.cos(a) * R, .25 + u * 1.05, Math.sin(a) * R, c, 0); })]);
-    case 'nenuphar': return souder([petite(8, 1.7, (x, z, i, k) => { const g = new T.CircleGeometry(.42 + k * .2, 9, .3, 5.7); g.rotateX(-Math.PI / 2); g.rotateY(i * 2); g.translate(x, .03, z); return teinter(g, '#4d8a52'); }), petite(3, 1.1, (x, z, i) => [0, 1].map(k => { const g = new T.ConeGeometry(.3 - k * .1, .3 + k * .12, 7, 1, true); g.rotateX(Math.PI); g.translate(x, .2, z); return teinter(g, k ? '#ffd9ea' : c); }).concat(sphere(.09, x, .22, z, '#f6c632', 0))).flat()]);
+    case 'buisson': return souder([[[.75, 0, .6, 0], [.6, .7, .5, .3], [.6, -.6, .5, -.35], [.5, .1, .5, .8]].map(([r, x, y, z], i) => teinter(boule(r, 1, i * 5, x, y, z, .22), ['romarin', 'thym'].includes(p.id) ? '#7f9a7c' : '#4f8040', bas(0, 1.2))), Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, u = .15 + .85 * h7(i), R = 1.22 * Math.sqrt(1 - u * u * .7); return sphere(.12, Math.cos(a) * R, .25 + u * 1.05, Math.sin(a) * R, c, 0); })]);
     case 'sapin': return souder([ARBRES.sapin(), Array.from({ length: 22 }, (_, i) => { const u = h7(i), a = i * 2.4, R = 1.15 * (1 - u * .8); return sphere(.1, Math.cos(a) * R, 1 + u * 3.2, Math.sin(a) * R, '#f0a21c', 0); })]);
-    default: { const pale = ['#c9d36a', '#d9c14a', '#e6d75a', '#eae29a', '#efe6a8'].includes(c); return souder([ARBRES.feuillu(pale ? '#7fae45' : '#82b257'), Array.from({ length: 44 }, (_, i) => { const u = h7(i), a = i * 2.4, y = 1.7 + u * 2.6, R = 1.75 * Math.sin(Math.min(1, (y - 1.1) / 3.4) * 2.9) + .15; return sphere(.17 + h7(i + 9) * .1, Math.cos(a) * R, y, Math.sin(a) * R, i % 9 === 4 && p.id === 'oranger' ? '#f08a1c' : c, 0); })]); }
+    default: { const pale = ['#c9d36a', '#d9c14a', '#e6d75a', '#eae29a', '#efe6a8'].includes(c); return souder([ARBRES.feuillu(pale ? '#7fae45' : '#82b257'), Array.from({ length: 44 }, (_, i) => { const u = h7(i), a = i * 2.4, y = 1.7 + u * 2.6, R = 1.75 * Math.sin(Math.min(1, (y - 1.1) / 3.4) * 2.9) + .15; return sphere(.17 + h7(i + 9) * .1, Math.cos(a) * R, y, Math.sin(a) * R, i % 9 === 4 && ['oranger', 'arbousier'].includes(p.id) ? p.id === 'oranger' ? '#f08a1c' : '#d9402c' : c, 0); })]); }
   }
 }
 export const boisMort = () => souder([cyl(.17, .2, 1.7, 0, .18, 0, '#8a6440', 7, .3, 0, Math.PI / 2), cyl(.13, .15, 1.3, .1, .16, .4, '#9b7148', 7, -.2, 0, Math.PI / 2), cyl(.12, .14, 1.2, 0, .44, .2, '#7c5836', 7, .1, 0, Math.PI / 2), cyl(.171, .171, .02, .84, .18, -.25, '#e2c08e', 7, .3, 0, Math.PI / 2)]);

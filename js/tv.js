@@ -77,6 +77,7 @@ const cleDe = s => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i +=
 const image = u => { const k = cleDe(u); images.set(k, u); return k; };
 function copie(id) {
   const n = $('#' + id); let s = n.hidden ? '' : n.innerHTML.replace(/src="(data:image[^"]+)"/g, (_, u) => `data-img="${image(u)}"`); if (id === 'feuille' && s.includes('id="ilecv"')) s = s.replace(/<canvas id="ilecv"[^>]*><\/canvas>/, () => `<img class="ilecv" alt="" data-img="${plan()}">`);
+  s = s.replace(/(tube vif"><i class="cible"><\/i><i class="eau") style="[^"]*"/, '$1 style="transform:scaleY(0)"');
   s = s.replace(/<div id="ailes"[^>]*>/, '<div id="ailes">'); // les ailes tournent sur la TV, pas dans la copie
   // Les gros dessins ne voyagent qu'une fois.
   s = s.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/g, d => d.length < 700 ? d : `<span data-svg="${image(d)}"></span>`);

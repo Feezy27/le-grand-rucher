@@ -60,7 +60,7 @@ const entre = (e, a, b) => a + J.hasard(e) * (b - a), tirer = (e, l) => l[floor(
 export const client = c => CLIENTS.find(x => x.id === c);
 function envie(e, c, facile) {
   const pr = PRODUITS.filter(p => c.prod.includes(p.id) && nivAtelier(e, p)); if (pr.length && !facile && J.hasard(e) < .6) return 'p:' + tirer(e, pr).id;
-  const l = Object.keys(e.miels); if (facile || !l.length) { const k = l.sort((a, b) => e.miels[b].n - e.miels[a].n)[0]; return k ? 'm:' + k : null; } if (J.hasard(e) < .5) return 'm:' + tirer(e, l.sort((a, b) => J.valeur(b) - J.valeur(a)).slice(0, 8)); const v = Object.keys(e.vues); return 'f:' + tirer(e, v);
+  const l = Object.keys(e.miels); if (facile || !l.length) { const k = l.sort((a, b) => e.miels[b].n - e.miels[a].n)[0]; return k ? 'm:' + k : null; } if (J.hasard(e) < .5) return 'm:' + tirer(e, l.sort((a, b) => J.valeur(b) - J.valeur(a)).slice(0, 8)); const v = Object.keys(e.vues).filter(p => !PL[p].pollen); return 'f:' + tirer(e, v);
 }
 const mesure = (e, k) => { const pots = J.nbPots(e); return type(k) === 'p' ? round(entre(e, 3, 4 + 3 * nivAtelier(e, PR[id(k)]))) : round(pots * entre(e, .8, 2.6)); };
 function nouvelleCommande(e, t, facile) {
