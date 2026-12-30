@@ -3,7 +3,9 @@ import { REGIONS, REG, PLANTES, PL, ACC, BATS, DUREES, NIVEAU_MAX, EQUIP, CONCOU
 import { debutCommerce, avancerBoutique, avancerCommandes } from './commerce.js';
 export * from './commerce.js';
 export { NIVEAU_MAX };
-export const VERSION = 12, CASE = 4, BORD = 9;
+import { bonusLieu, nivLieu, coffreJour, SECRETS } from './lieux.js';
+export * from './lieux.js';
+export const VERSION = 13, CASE = 4, BORD = 9;
 const oui = (texte = '', plus) => ({ ok: true, texte, ...plus }), non = texte => ({ ok: false, texte });
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 export const LOOK = { sexe: 0, corps: 1, peau: 1, yeux: 3, coiffure: 0, cheveux: 1, barbe: 0, chapeau: 2, tenue: 0, c1: 0, c2: 3, acc: 0 };
@@ -13,7 +15,7 @@ export function nouveau(nom = 'Camille', village = 'Bourdonnay', look = LOOK, t 
     fleurs: {}, vues: {}, miels: {}, renom: 0, prochain: 10, lots: [],
     bat: [{ id: 1, type: 'maison', niv: 1, x: -1, z: -5, maj: t }, { id: 2, type: 'ruche', niv: 1, x: 3, z: 0, maj: t - 150000 }, { id: 3, type: 'miellerie', niv: 1, x: -5, z: 0, maj: t }, { id: 4, type: 'entrepot', niv: 1, x: 3, z: -5, maj: t }],
     regions: Object.fromEntries(REGIONS.map(r => [r.id, { vue: r.id === 'vallee', niv: 0, maj: 0, nid: { pv: pvNid(r), renait: 0 }, coffres: 0, lieu: false, demande: 0 }])),
-    villes: {}, equip: { bottes: 1, besace: 1, enfumoir: 1, combi: 1 }, equipFin: null, concours: { gagnes: 0, cours: null }, quete: 0, pris: {}, vendu: 0, nids: 0, pas: 0, pos: null, an: 0, coupes: 0, mines: 0, vu: {}, equipe: [], attente: [], frelons: [], prochainNid: 0, ...debutCommerce(t) };
+    villes: {}, equip: { bottes: 1, besace: 1, enfumoir: 1, combi: 1 }, equipFin: null, concours: { gagnes: 0, cours: null }, quete: 0, pris: {}, vendu: 0, nids: 0, pas: 0, pos: null, an: 0, coupes: 0, mines: 0, vu: {}, equipe: [], attente: [], frelons: [], prochainNid: 0, ...debutCommerce(t), lieux: {}, sites: {}, mar: {}, act: 0 };
 }
 export function hasard(e) { e.graine = (e.graine + 0x6D2B79F5) | 0; let t = e.graine; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 
@@ -91,7 +93,7 @@ const milieu = b => { const l = BATS[b.type].l / 2; return [b.x + l, b.z + l]; }
 export const PORTEE = 4.6;
 export const voisins = (e, b) => b.type !== 'ruche' ? [] : (e.bat || []).filter(q => (q.type === 'jardin' || q.type === 'massif') && q.niv && Math.hypot(milieu(q)[0] - milieu(b)[0], milieu(q)[1] - milieu(b)[1]) <= PORTEE);
 export const bonusRuche = (e, b) => Math.min(.75, voisins(e, b).reduce((a, q) => a + (q.type === 'jardin' ? .25 : .08), 0));
-export function debit(e, b, niv = b.niv) { if (!niv) return 0; if (b.type === 'jardin') return .5 * niv / PL[b.pl || 'trefle'].r ** 1.3; return (PAR_MIN[b.type]?.(niv) || 0) * (b.type === 'ruche' ? (1 + bonusRuche(e, b)) * (b.att ? .2 : 1) : 1); }
+export function debit(e, b, niv = b.niv) { if (!niv) return 0; if (b.type === 'jardin') return .5 * niv / PL[b.pl || 'trefle'].r ** 1.3; return (PAR_MIN[b.type]?.(niv) || 0) * (b.type === 'ruche' ? (1 + bonusRuche(e, b)) * (b.att ? .2 : 1) * (1 + bonusLieu(e, 'foret')) : 1); }
 const HEURES = b => b.type === 'ruche' ? 2.5 : 4; // au-delà, plus rien ne rentre : il faut passer récolter
 const brut = (e, b, t) => { const d = debit(e, b); return Math.min(Math.max(d * HEURES(b) * 60, b.acc || 0), (b.acc || 0) + d * (b.type === 'ruche' ? minutes(e, b.maj, t) : Math.max(0, t - b.maj) / 60000)); };
 export const enAttente = (e, b, t) => b.fin && b.niv === 0 || !b.niv ? 0 : Math.floor(brut(e, b, t));
@@ -123,7 +125,7 @@ export function couleurMiel(cle) { const c = [0, 0, 0], pl = plDe(cle); for (con
 export const FLEURS = 3;
 export const nbCuves = e => 1 + Math.floor(nivType(e, 'miellerie') / 2), nbPots = e => 3 + nivType(e, 'miellerie');
 export const nectarMiel = (e, cle) => Math.round(7 * nbPots(e) * plDe(cle).reduce((s, p) => s + [0, 1, 1.7, 3, 5][PL[p].r], 0) * Math.pow(1.35, nivType(e, 'miellerie') - 1)); // un grand miel boit beaucoup de nectar
-export const dureeMiel = (e, cle, k = 1) => Math.round([0, 12, 45, 150, 420][Math.max(...plDe(cle).map(p => PL[p].r))] * plDe(cle).length ** .5 * (1 - .06 * (nivType(e, 'miellerie') - 1)) * k ** .6); // une grosse cuvée va plus vite que plusieurs petites
+export const dureeMiel = (e, cle, k = 1) => Math.round([0, 12, 45, 150, 420][Math.max(...plDe(cle).map(p => PL[p].r))] * plDe(cle).length ** .5 * (1 - .06 * (nivType(e, 'miellerie') - 1)) * (1 - bonusLieu(e, 'marais')) * k ** .6); // une grosse cuvée va plus vite que plusieurs petites
 // Combien de fois la recette, au plus, avec les fleurs et le nectar en stock ?
 export const maxMiel = (e, pl) => pl.length ? Math.max(0, Math.floor(Math.min(...pl.map(p => (e.fleurs[p] || 0) / FLEURS), e.res.nectar / nectarMiel(e, cleMiel(pl))))) : 0;
 export function peutMiel(e, pl) {
@@ -140,14 +142,14 @@ export function vendre(e, cle, n, t = Date.now()) { const m = e.miels[cle]; n = 
 export const REPOUSSE = { fleur: 240000, bois: 600000, pierre: 600000, gros: 1500000, essaim: 3600000 };
 export const cueilli = (e, id, t) => (e.pris[id] || 0) > t;
 export function cueillir(e, id, pl, t) {
-  if (cueilli(e, id, t)) return non('Ça repousse.'); if (!enFleur(e, pl, t)) return non(`Pas en fleur. Reviens ${SAISONS[PL[pl].s[0]].le}.`); const neuf = !e.vues[pl], n = 2 + e.equip.besace; e.pris[id] = t + REPOUSSE.fleur * (.6 + .4 * PL[pl].r); e.fleurs[pl] = (e.fleurs[pl] || 0) + n; if (neuf) { e.vues[pl] = t; e.renom += [0, 10, 25, 70, 200][PL[pl].r]; e.gelee += PL[pl].r; } return oui(`+${n} ${PL[pl].nom}`, { neuf, n });
+  if (cueilli(e, id, t)) return non('Ça repousse.'); if (!enFleur(e, pl, t)) return non(`Pas en fleur. Reviens ${SAISONS[PL[pl].s[0]].le}.`); const neuf = !e.vues[pl], n = 2 + e.equip.besace + nivLieu(e, 'montagne'); e.pris[id] = t + REPOUSSE.fleur * (.6 + .4 * PL[pl].r); e.fleurs[pl] = (e.fleurs[pl] || 0) + n; if (neuf) { e.vues[pl] = t; e.renom += [0, 10, 25, 70, 200][PL[pl].r]; e.gelee += PL[pl].r; } return oui(`+${n} ${PL[pl].nom}`, { neuf, n });
 }
 // Petit bois et cailloux : un geste. Arbre à couper et filon : trois coups, mais trois fois plus.
 export const COUPS = 3;
 export const butin = (e, quoi, gros) => Math.round((quoi === 'bois' ? gros ? 34 : 12 : gros ? 26 : 9) * (1 + .4 * (e.equip.besace - 1)) * (1 + .3 * (nivMaison(e) - 1)));
 export function ramasser(e, id, quoi, t, gros) { if (cueilli(e, id, t)) return non(''); const n = gagner(e, quoi, butin(e, quoi, gros)); if (!n) return non(`Entrepôt plein de ${NOMRES[quoi]}.`); e.pris[id] = t + REPOUSSE[gros ? 'gros' : quoi]; if (gros) e[quoi === 'bois' ? 'coupes' : 'mines']++; return oui(`+${n} ${NOMRES[quoi]}`, { n }); }
 export function essaim(e, id, t) { if (cueilli(e, id, t)) return non(''); e.pris[id] = t + REPOUSSE.essaim; e.gelee += 2; const n = gagner(e, 'nectar', 15 * nivMaison(e)); return oui(`+2 gelée royale${n ? `, +${n} nectar` : ''}`); }
-export function coffre(e, id, reg) { if (e.pris[id]) return non(''); e.pris[id] = Infinity; e.regions[reg].coffres++; const f = Math.round(70 * REG[reg].diff ** 2); e.res.francs += f; e.gelee += 4; return oui(`+${f} francs, +4 gelée royale`); }
+export function coffre(e, id, reg, t = Date.now()) { if (id[0] === 't') return coffreJour(e, id, t); if (e.pris[id]) return non(''); e.pris[id] = Infinity; e.regions[reg].coffres++; const f = Math.round(70 * REG[reg].diff ** 2); e.res.francs += f; e.gelee += 4; return oui(`+${f} francs, +4 gelée royale`); }
 export function decouvrir(e, reg) { const r = e.regions[reg]; if (r.vue) return false; r.vue = true; e.renom += 60; e.gelee += 3; return true; }
 export function lieu(e, reg) { const r = e.regions[reg]; if (r.lieu) return non(''); r.lieu = true; e.renom += 40; e.gelee += 5; return oui('+5 gelée royale'); }
 // ---------- Frelons asiatiques ----------
@@ -178,7 +180,7 @@ export const RUCHER_MAX = 5;
 export const coutRucher = (reg, niv) => { const d = REG[reg].diff, k = Math.pow(2.5, niv - 1), c = { francs: Math.round(20 * d * k) * 10, bois: Math.round(9 * d * k) * 10 }; if (niv >= 3) c.pierre = Math.round(7 * d * k) * 10; return c; };
 export const dureeRucher = niv => DUREES[niv + 1];
 export const revenu = (reg, niv) => niv ? 2 * REG[reg].diff * Math.pow(1.8, niv - 1) : 0;
-export const revenuReel = (e, reg) => revenu(reg, e.regions[reg].niv) * (e.regions[reg].nid.pv > 0 ? .5 : 1); // un nid tout proche affame les ruches
+export const revenuReel = (e, reg) => revenu(reg, e.regions[reg].niv) * (e.regions[reg].nid.pv > 0 ? .5 : 1) * (1 + bonusLieu(e, 'lande')); // un nid tout proche affame les ruches
 export const attenteRucher = (e, reg, t) => { const r = e.regions[reg]; return Math.floor((r.acc || 0) + revenuReel(e, reg) * borne((t - r.maj) / 60000, 0, 300)); };
 const solderRucher = (e, reg, t) => { const r = e.regions[reg]; r.acc = attenteRucher(e, reg, t); r.maj = t; };
 export function peutRucher(e, reg) { const r = e.regions[reg]; if (!r.vue) return 'Va d’abord explorer cette région.'; if (r.fin) return 'En travaux.'; if (r.niv >= RUCHER_MAX) return 'Niveau maximum'; if (!r.niv && r.nid.pv > 0) return 'Chasse d’abord les frelons.'; const m = manque(e, coutRucher(reg, r.niv + 1)); return m.length ? `Il te manque : ${m.map(q => NOMRES[q]).join(', ')}` : ''; }
@@ -242,14 +244,17 @@ export function avancer(e, t) {
 }
 function suivants(e, t) { while (e.attente.length && chantiers(e).length < ouvriers(e)) { const b = e.bat.find(q => q.id === e.attente[0]); e.attente.shift(); if (b) lancer(e, b, t); } }
 // JSON ne connaît pas l'infini : les coffres ouverts reviennent en null.
-export function relire(s) { const e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); if (e.version === 11) commerce(e); return e.version === VERSION ? e : null; }
+export function relire(s) { const e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); if (e.version === 11) commerce(e); if (e.version === 12) secrets(e); return e.version === VERSION ? e : null; }
+// Version 13 : les lieux secrets s'ouvrent, l'île se peuple.
+const AVANT13 = ['fleur', 'nectar', 'miel1', 'stock', 'vendre', 'vue', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'trophee', 'foret', 'couper', 'maison2', 'stagiaire', 'scierie', 'nid', 'piege', 'boutique', 'rayon', 'rucher1', 'miels6', 'commande', 'foire', 'maison3', 'equip', 'bougie', 'regions3', 'miner', 'plantes15', 'national', 'comptoir', 'ile', 'maison5', 'stagiaire2', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
+function secrets(e) { e.version = 13; const q = AVANT13[e.quete]; e.quete = q ? RANGQ[q] : QUETES.length; Object.assign(e, { lieux: {}, sites: {}, mar: {}, act: 0 }); if (passe(e, 'foret')) e.neuf13 = 1; if (e.pos && Math.hypot(e.pos[0], e.pos[1]) > 60) e.pos = null; }
 // Version 12 : boutique, commandes et produits. Les missions ajoutées au milieu du chemin décalent les suivantes.
 const AVANT12 = ['fleur', 'nectar', 'miel1', 'stock', 'vendre', 'vue', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'trophee', 'foret', 'couper', 'maison2', 'stagiaire', 'scierie', 'nid', 'piege', 'rucher1', 'miels6', 'foire', 'maison3', 'equip', 'regions3', 'miner', 'plantes15', 'national', 'comptoir', 'ile', 'maison5', 'stagiaire2', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
-function commerce(e) { e.version = 12; const q = AVANT12[e.quete]; e.quete = q ? RANGQ[q] : QUETES.length; Object.assign(e, debutCommerce(e.t), { cire: 30 }); if (passe(e, 'piege')) e.neuf12 = 1; }
+function commerce(e) { e.version = 12; const q = AVANT12[e.quete]; e.quete = q ? AVANT13.indexOf(q) : AVANT13.length; Object.assign(e, debutCommerce(e.t), { cire: 30 }); if (e.quete > AVANT13.indexOf('piege')) e.neuf12 = 1; }
 // L'île a grandi, l'année a des saisons, et de nouvelles missions se sont glissées dans le chemin.
 function migrer(e) {
   e.version = 12; Object.assign(e, debutCommerce(e.t), { cire: 30 }); e.an = 0; e.coupes = 0; e.mines = 0; e.vu = {}; for (const k in e.pris) if (e.pris[k] !== Infinity) delete e.pris[k];
-  if (e.pos && Math.hypot(e.pos[0], e.pos[1]) > 60) e.pos = null; const id = ANCIENNES[e.quete]; e.quete = id ? QUETES.findIndex(q => q.id === id) : QUETES.length; if (e.quete > QUETES.findIndex(q => q.id === 'foret')) e.an = e.t; e.equipe = []; e.attente = []; e.frelons = []; e.prochainNid = 0;
+  if (e.pos && Math.hypot(e.pos[0], e.pos[1]) > 60) e.pos = null; const id = ANCIENNES[e.quete]; e.quete = id ? AVANT13.indexOf(id) : AVANT13.length; if (e.quete > QUETES.findIndex(q => q.id === 'foret')) e.an = e.t; e.equipe = []; e.attente = []; e.frelons = []; e.prochainNid = 0;
   if (passe(e, 'stagiaire')) { engager(e, 0); if (e.bat.some(b => b.type === 'ouvrier')) engager(e, 1); } if (e.nids) e.prochainNid = e.t + 900000; e.nouveautes = 1;
 }
 const ANCIENNES = ['fleur', 'nectar', 'miel1', 'vendre', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'maison2', 'scierie', 'foret', 'nid', 'rucher1', 'miels6', 'foire', 'maison3', 'equip', 'regions3', 'plantes15', 'national', 'comptoir', 'ile', 'maison5', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
@@ -287,6 +292,8 @@ export const QUETES = [
   Q('equip', 'Améliore ton équipement', 'À l’atelier : bottes, besace, enfumoir ou combinaison.', e => Math.max(...Object.values(e.equip)) + (e.equipFin ? 1 : 0), 2, { gelee: 5 }, { onglet: 'batir' }),
   Q('bougie', 'Fabrique des bougies', 'Bâtis une ciergerie. La cire vient de ton miel.', e => e.faits, 1, { gelee: 5 }, { onglet: 'batir' }),
   Q('regions3', 'Découvre 3 régions', 'Chacune a ses propres plantes.', e => regs(e), 3, { francs: 600, gelee: 5 }, { region: true }),
+  Q('secret', 'Entre dans un lieu secret', 'Chaque région en cache un. Suis le sentier.', e => Object.keys(SECRETS).filter(k => e.vu['l_' + k]).length, 1, { gelee: 5 }, { secret: true }),
+  Q('restaurer', 'Restaure un lieu secret', 'Il te donnera un bonus pour toujours.', e => Object.keys(SECRETS).filter(k => nivLieu(e, k)).length, 1, { gelee: 8 }, { secret: true }),
   Q('miner', 'Casse 3 filons de pierre', 'Ils brillent dans les Hauts Sommets.', e => e.mines, 3, { gelee: 5 }, { tas: 'pierre' }),
   Q('plantes15', 'Trouve 15 plantes', 'Certaines ne fleurissent qu’à une saison.', e => nb(e.vues), 15, { francs: 800, gelee: 6 }, { plante: true }),
   Q('national', 'Gagne le Championnat national', 'Il ouvre le commerce avec le monde.', e => e.concours.gagnes, 3, { gelee: 10 }, { onglet: 'monde' }),

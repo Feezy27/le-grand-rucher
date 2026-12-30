@@ -22,7 +22,7 @@ export const nbRayons = n => [0, 2, 2, 3, 3, 4, 5, 5, 6][n], capRayon = n => 10 
 export const TARIFS = [{ nom: 'Petit prix', k: 1, w: 1.7 }, { nom: 'Prix normal', k: 1.25, w: 1 }, { nom: 'Prix fort', k: 1.6, w: .5 }];
 export const charme = e => DECOS.reduce((a, d) => a + (e.shop.deco[d.id] ? d.charme : 0), 0);
 // Clients par minute : plus de rayons garnis, plus de charme, des prix plus doux, et ça défile.
-export function affluence(e) { const n = nivBoutique(e), l = e.shop.ray.filter(r => r?.n > 0); if (!n || !l.length) return 0; return (.16 + .09 * n) * (1 + charme(e) / 100) * (.55 + .45 * l.length / nbRayons(n)) * l.reduce((a, r) => a + TARIFS[r.p].w, 0) / l.length; }
+export function affluence(e) { const n = nivBoutique(e), l = e.shop.ray.filter(r => r?.n > 0); if (!n || !l.length) return 0; return (.16 + .09 * n) * (1 + charme(e) / 100) * (1 + J.bonusLieu(e, 'cote')) * (.55 + .45 * l.length / nbRayons(n)) * l.reduce((a, r) => a + TARIFS[r.p].w, 0) / l.length; }
 export function avancerBoutique(e, t) {
   const s = e.shop; let m = max(0, min(1440, (t - s.maj) / 60000)), v = 0; s.maj = t;
   for (let i = 0; i < 600 && m > 0; i++) { const a = affluence(e); if (!a) break; const d = (1 - s.acc) / a; if (d > m) { s.acc += m * a; break; } m -= d; s.acc = 0; const l = s.ray.filter(r => r?.n > 0), tot = l.reduce((x, r) => x + TARIFS[r.p].w, 0); let q = J.hasard(e) * tot, r = l[0]; for (const x of l) { r = x; q -= TARIFS[x.p].w; if (q <= 0) break; } r.n--; s.caisse += round(prixArt(e, r.k) * TARIFS[r.p].k); s.vendus++; v++; }
@@ -45,7 +45,7 @@ export function decorer(e, d) { const D = DECOS.find(x => x.id === d), s = e.sho
 
 // ---------- Les produits dérivés ----------
 const nivAtelier = (e, p) => J.nivType(e, p.bat);
-export function valeurProd(e, p, cle) { const n = max(1, nivAtelier(e, p)), m = cle ? J.prix(e, cle) : 12; return (p.base * pow(1.2, n - 1) + m * (p.part || 0)) * (1 + .06 * (n - 1)); }
+export function valeurProd(e, p, cle) { const n = max(1, nivAtelier(e, p)), m = cle ? J.prix(e, cle) : 12; return (p.base * pow(1.2, n - 1) + m * (p.part || 0)) * (1 + .06 * (n - 1)) * (1 + J.bonusLieu(e, 'collines')); }
 export const maxProd = (e, p, cle) => { const n = nivAtelier(e, p); return max(0, min(4 + 4 * n, p.cire ? floor(e.cire / p.cire) : 1e9, p.miel ? floor((e.miels[cle]?.n || 0) / p.miel) : 1e9)); };
 export const dureeProd = (e, p, k) => round(p.t * pow(k, .7) * (1 - .06 * (max(1, nivAtelier(e, p)) - 1)));
 export function fabriquer(e, b, cle, k, t) {

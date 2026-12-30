@@ -2,7 +2,7 @@
 import { TAILLES } from './chasse.js';
 import * as J from './regles.js';
 import { REGIONS, REG, PLANTES, PL, ACCORDS, ACC, BATS, EQUIP, CONCOURS, VILLES, RIVAUX, SAISONS, STAGIAIRES, MENTOR, PRODUITS, PR, DECOS } from './contenu.js';
-import { TAILLE, DEMI } from './terrain.js';
+import { TAILLE, DEMI, LIEUX } from './terrain.js';
 import { h, nf, temps, ic, cout, gain, barre, pot, fleur, etoiles, RARE, btn, vues } from './commun.js';
 import { PEAUX, POILS, TEINTES, YEUX, CHOIX, CONDITIONS, ORDRE } from './perso.js';
 import { continents } from './continents.js';
@@ -27,6 +27,8 @@ export function effet(e, b, niv) {
 }
 const nouveautes = niv => Object.entries(BATS).filter(([k, b]) => k !== 'maison' && b.nb[niv - 1] > (b.nb[niv - 2] || 0)).map(([k, b]) => ({ k, b, n: b.nb[niv - 1] - (b.nb[niv - 2] || 0) }));
 
+// Ce qu'on a trouvé sur l'île : [nom, où, dessin, quelque chose à y prendre].
+export const reperes = (e, t) => [...Object.keys(J.SECRETS).filter(k => e.regions[k].lieu).map(k => [k, LIEUX[k].lieu, 'cle', J.lieuPret(e, k, t)]), ...J.ENDROITS.filter(q => e.sites[q.id]).map(q => [q.id, q.c, q.type === 'site' ? 'coffre' : 'sac', q.type === 'site' && (e.pris['t' + q.id] || 0) <= t])];
 export const ECRANS = {
   // ---------- Un bâtiment ----------
   bat(G, id) {
@@ -120,6 +122,26 @@ export const ECRANS = {
     s += `<h3>${r ? 'Mettre autre chose' : 'Que veux-tu vendre ?'}</h3>${l.filter(k => k !== r?.k).map(k => ligne(artIc(e, k, 40), h(J.nomArt(k)), `${nf(J.stockArt(e, k))} en stock, ${nf(J.prixArt(e, k) * J.TARIFS[r?.p ?? 1].k)} francs`, btn('garnir', `${i}|${k}`, `Mettre ${Math.min(cap, J.stockArt(e, k))}`, 'petit fort'))).join('') || `<p class="vide">Rien en stock.</p>${btn('ouvrir', 'faire', 'Faire du miel', 'fort large')}`}`;
     return { titre: r ? h(J.nomArt(r.k)) : `Rayon ${+i + 1}`, sous: 'Boutique', retour: 'boutique', html: s };
   },
+  // ---------- Un lieu secret ----------
+  lieu(G, id) {
+    const e = G.e, t = Date.now(), S = J.SECRETS[id], n = J.nivLieu(e, id), pret = J.lieuPret(e, id, t); if (G.jeu?.id === id && pret) return { titre: S.act, sous: S.nom, html: jeuLieu(G, id) };
+    let s = `<div class="bloc activite"><h3>${S.act}</h3><p>${S.mot}</p><p class="note">${S.gain}</p>${pret ? btn('activite', id, 'C’est parti', 'fort large') : `<p class="centre">${ic('temps', 20)} Reviens dans ${loinDans(e, id, t)}</p>`}</div>`;
+    s += `<div class="bloc"><h3>${n ? `Restauré <small>niveau ${n} sur ${J.LIEU_MAX}</small>` : 'À restaurer'}</h3>${n ? `<p class="bonus">${ic(S.ic, 24)} ${S.bonus(n)}</p>` : ''}`; if (n < J.LIEU_MAX) { const c = J.coutLieu(id, n + 1), r = J.peutRestaurer(e, id); s += `<p class="avant">${n ? '' : 'Un bonus pour toujours'}<em>${S.bonus(n + 1)}</em></p><p class="couts">${cout(e, c)}</p>${btn('restaurer', id, 'Restaurer', r || pret ? 'large' : 'fort large', r)}${r ? raison(e, r, c) : ''}`; }
+    return { titre: S.nom, sous: S.qui ? `Chez ${S.qui}` : 'Sous le cercle de pierres', html: s + '</div>' };
+  },
+  // ---------- Un marchand de carrefour ----------
+  marchand(G, id) {
+    const e = G.e, t = Date.now(), c = J.ENDROITS.find(q => q.id === id); let s = `<p class="gros centre">« ${J.MOTS[id]} »</p>`;
+    if (id === 'fleurs') { const r = J.bouquets(e, t); s += `<p class="note">${r ? `Encore ${r} bouquet${r > 1 ? 's' : ''} aujourd’hui` : 'Tout est vendu. Reviens demain !'}</p>` + Object.keys(e.vues).sort((a, b) => PL[a].r - PL[b].r).map(k => ligne(fleur(k), PL[k].nom, `${J.FLEURS} fleurs`, btn('acheterfleur', k, cout(e, { francs: J.prixFleur(k) }), 'petit', !r || e.res.francs < J.prixFleur(k)))).join(''); }
+    else if (id === 'auberge') { const a = J.appetit(e, t); s += `<p class="note">${a ? `Il achète encore ${a} article${a > 1 ? 's' : ''} aujourd’hui, 30 % plus cher.` : 'Le garde-manger est plein. Reviens demain !'}</p>` + (J.articles(e).map(k => { const n = Math.min(a, J.stockArt(e, k)); return ligne(artIc(e, k, 40), h(J.nomArt(k)), `${nf(J.stockArt(e, k))} en stock`, btn('auberge', k, n ? `${n} pour ${ic('francs', 18)}${nf(J.prixArt(e, k) * J.AUBERGE * n)}` : 'Plein', 'petit', !n)); }).join('') || '<p class="vide">Tu n’as rien à vendre.</p>'); }
+    else { const o = J.offre(e, id, t), r = o.reste < 1 ? 'Reviens demain' : e.res.francs < o.prix ? 'Il te manque : francs' : o.r !== 'cire' && e.res[o.r] + o.n > J.capacite(e) ? 'Entrepôt trop plein' : ''; s += `<div class="grande moy">${ic(o.r, 96)}</div><p class="qte">+${nf(o.n)}</p><p class="note">Encore ${o.reste} lot${o.reste > 1 ? 's' : ''} aujourd’hui</p>${btn('acheter', id, `Acheter ${cout(e, { francs: o.prix })}`, 'fort large', r)}${r ? `<p class="raison">${r}</p>` : ''}`; }
+    return { titre: c.qui, sous: c.nom, html: s };
+  },
+  // ---------- Un endroit de la carte ----------
+  endroit(G, id) {
+    const e = G.e, S = J.SECRETS[id], c = J.ENDROITS.find(q => q.id === id), t = Date.now(), f = e.pris['t' + id] || 0;
+    return { titre: S ? S.nom : c.nom, sous: S ? 'Lieu secret' : c.type === 'marchand' ? `Chez ${c.qui}` : 'Un coffre chaque jour', retour: 'carte', html: `<p class="centre">${S ? S.act : c.type === 'marchand' ? J.MOTS[id] : f > t ? `Le coffre se remplit dans ${temps((f - t) / 1000)}` : 'Le coffre est plein !'}</p>${S && !J.lieuPret(e, id, t) ? `<p class="note">Activité prête dans ${loinDans(e, id, t)}</p>` : ''}${S && J.nivLieu(e, id) ? `<p class="bonus">${ic(S.ic, 24)} ${S.bonus(J.nivLieu(e, id))}</p>` : ''}${btn('guider', 'endroit:' + id, 'Me guider', 'fort large')}` };
+  },
   // ---------- Les plantes ----------
   plantes(G, id) {
     const e = G.e;
@@ -145,7 +167,7 @@ export const ECRANS = {
       return { titre: r.nom, retour: 'carte', sous: `${n} plantes sur ${l.length}`, html: btn('voyage', id, id === 'vallee' ? 'Rentrer au village' : 'Y aller', 'fort large') + x };
     }
     const nbR = REGIONS.filter(r => e.regions[r.id].niv).length, tot = REGIONS.reduce((a, r) => a + J.attenteRucher(e, r.id, t), 0), o = G.objectif();
-    return { titre: 'Ta région', sous: `${REGIONS.filter(r => e.regions[r.id].vue).length} sur 7 découvertes, ${nbR} rucher${nbR > 1 ? 's' : ''}`, html: `<div class="ile"><canvas id="ilecv" width="640" height="640"></canvas>${REGIONS.map(r => { const s = e.regions[r.id]; return `<button class="lieu ${s.vue ? '' : 'inc'}" style="left:${pc(r.c[0])}%;top:${pc(r.c[1]) + (r.id === 'vallee' ? 8 : 0)}%" data-a="ouvrir" data-v="carte:${r.id}">${s.vue ? r.nom.replace(/^(La|Le|Les) /, '') : '?'}${s.niv ? `<b>${s.niv}</b>` : ''}</button>`; }).join('')}${o ? `<i class="but" style="left:${pc(o[0])}%;top:${pc(o[1])}%"></i>` : ''}<i class="toi" style="left:${pc(G.m.pos.x)}%;top:${pc(G.m.pos.z)}%"></i></div>${nbR ? btn('toutrucher', '', `Récolter tous les ruchers ${ic('francs')} ${nf(tot)}`, tot ? 'fort large' : 'large', tot ? '' : 'x') : '<p class="centre">Touche une région.</p>'}` };
+    return { titre: 'Ta région', sous: `${REGIONS.filter(r => e.regions[r.id].vue).length} sur 7 découvertes, ${nbR} rucher${nbR > 1 ? 's' : ''}`, html: `<div class="ile"><canvas id="ilecv" width="640" height="640"></canvas>${REGIONS.map(r => { const s = e.regions[r.id]; return `<button class="lieu ${s.vue ? '' : 'inc'}" style="left:${pc(r.c[0])}%;top:${pc(r.c[1]) + (r.id === 'vallee' ? 8 : 0)}%" data-a="ouvrir" data-v="carte:${r.id}">${s.vue ? r.nom.replace(/^(La|Le|Les) /, '') : '?'}${s.niv ? `<b>${s.niv}</b>` : ''}</button>`; }).join('')}${reperes(e, t).map(([k, c, i, p]) => `<button class="rep ${p ? 'pret' : ''}" style="left:${pc(c[0])}%;top:${pc(c[1])}%" data-a="ouvrir" data-v="endroit:${k}" aria-label="${J.SECRETS[k]?.nom || J.ENDROITS.find(q => q.id === k).nom}">${ic(i, 20)}</button>`).join('')}${o ? `<i class="but" style="left:${pc(o[0])}%;top:${pc(o[1])}%"></i>` : ''}<i class="toi" style="left:${pc(G.m.pos.x)}%;top:${pc(G.m.pos.z)}%"></i></div><p class="note">Lieux trouvés : ${reperes(e, t).length} sur 18</p>${nbR ? btn('toutrucher', '', `Récolter tous les ruchers ${ic('francs')} ${nf(tot)}`, tot ? 'fort large' : 'large', tot ? '' : 'x') : '<p class="centre">Touche une région.</p>'}` };
   },
   habitant(G, id) {
     const e = G.e, r = REG[id], d = J.demande(e, id); if (!d) return { titre: r.habitant, sous: r.nom, html: '<p class="gros centre">« Merci pour tout, champion ! »</p>' };
@@ -204,6 +226,20 @@ function fabrique(G, b) {
   if (p.miel && miels.length) s += `<p class="note">Quel miel ? Plus il est cher, plus le produit l’est aussi.</p><div class="choixpot">${miels.slice(0, 24).map(c => `<button aria-pressed="${c === cle}" data-a="mielde" data-v="${c}">${pot(J.couleurMiel(c), 34)}<span>${h(J.nomMiel(c))}</span><b>${nf(e.miels[c].n)}</b></button>`).join('')}</div>`;
   if (mx > 1) s += quantite('fournee', k, mx); s += `<div id="calc"><p class="qte">${nf(p.fait * k)} ${p.fait * k > 1 ? p.plur : p.nom.toLowerCase()}</p><p class="couts">${p.cire ? `<span class="cout">${ic('cire', 18)}<i class="${e.cire < p.cire * k ? 'non' : ''}">${p.cire * k} / ${nf(e.cire)}</i></span>` : ''}${p.miel ? `<span class="cout">${pot(cle ? J.couleurMiel(cle) : '#d8d3c4', 20)}${p.miel * k}</span>` : ''}<span class="cout">${ic('temps', 18)}${temps(J.dureeProd(e, p, k))}</span><span class="cout">${ic('francs', 18)}${nf(J.valeurProd(e, p, cle))} pièce</span></p></div>`;
   const r = p.cire && e.cire < p.cire ? 'Il te manque de la cire' : p.miel && !miels.length ? 'Il te manque du miel' : ''; return s + btn('fabriquer', b.id, r || 'Fabriquer', 'fort large', r) + (r ? `<p class="note">${/cire/.test(r) ? 'Tu gagnes de la cire à chaque mise en pots.' : 'Prépare d’abord un miel.'}</p>${btn('ouvrir', 'faire', 'Faire du miel', 'large')}` : '') + '</div>';
+}
+// ---------- Les lieux secrets ----------
+const loinDans = (e, id, t) => temps((e.lieux[id].h - t) / 1000), CRISTAUX = ['#5fc8f0', '#ff7ab0', '#ffd23c', '#7fdc8a'];
+function jeuLieu(G, id) { // l'activité en cours, propre à chaque lieu
+  const e = G.e, t = Date.now(), j = G.jeu;
+  if (id === 'foret') { const q = j.l[j.i]; return `<p class="gros centre vers">${h(q.vers)}</p><p class="centre">Quelle fleur est-ce ?</p><div class="choix3">${q.ch.map(k => `<button class="${j.dit ? k === q.b ? 'juste' : k === j.dit ? 'faux' : 'pale' : ''}" data-a="enigme" data-v="${k}"${j.dit ? ' disabled' : ''}>${fleur(k)}<span>${PL[k].nom}</span></button>`).join('')}</div><p class="note">Énigme ${j.i + 1} sur ${j.l.length}</p>`; }
+  if (id === 'collines') return `<div class="roue"><i class="zone"></i><i class="zone fine"></i><div id="ailes"><i></i><i></i><i></i><i></i><b></b></div></div>${btn('stopailes', '', 'Stop !', 'fort large')}`;
+  if (id === 'lande') return `<p class="gros centre" id="simontxt">Écoute…</p><div class="cristaux">${CRISTAUX.map((c, i) => `<button data-a="cristal" data-v="${i}" aria-label="Cristal ${i + 1}"><svg viewBox="0 0 60 80"><path d="M30 3l20 24-8 48H18L10 27z" fill="${c}"/><path d="M30 3l-8 26 4 46M30 3l9 26-4 46M10 27l12 2h17l11-2" fill="none" stroke="#fff" stroke-width="2" opacity=".6"/></svg></button>`).join('')}</div><div class="jours">${[1, 2, 3, 4, 5].map(i => `<i class="${j.s >= i ? 'ok' : ''}"></i>`).join('')}</div>`;
+  if (id === 'cote') {
+    const l = J.articles(e); if (!l.includes(G.charge)) G.charge = l[0]; if (!l.length) return `<p class="vide">Tu n’as rien à vendre.</p>${btn('ouvrir', 'faire', 'Faire du miel', 'fort large')}`; const k0 = G.charge, mx = Math.min(J.cale(e), J.stockArt(e, k0)), n = G.nbCharge = Math.max(1, Math.min(G.nbCharge || mx, mx));
+    return `<div class="choixpot">${l.slice(0, 20).map(k => `<button aria-pressed="${k === k0}" data-a="chargede" data-v="${k}">${artIc(e, k, 34)}<span>${h(J.nomArt(k))}</span><b>${nf(J.stockArt(e, k))}</b></button>`).join('')}</div>${mx > 1 ? quantite('nbCharge', n, mx) : ''}<div id="calc"><p class="qte">${nf(n)} à bord</p><p class="centre">${ic('francs', 18)} ${nf(J.prixArt(e, k0) * J.NAVIRE)} pièce, au lieu de ${nf(J.prixArt(e, k0))}</p>${btn('charger', '', `Charger pour ${ic('francs', 20)}${nf(J.prixNavire(e, k0, n))}`, 'fort large')}</div>`;
+  }
+  const a = Object.keys(e.fleurs).filter(k => e.fleurs[k] > 0).sort((x, y) => e.fleurs[y] - e.fleurs[x]), r = J.trocsReste(e, t); if (!a.length) return '<p class="vide">Reviens avec des fleurs.</p>'; if (!a.includes(G.trocA)) G.trocA = a[0];
+  return `<p class="note">Encore ${r} échange${r > 1 ? 's' : ''} aujourd’hui</p><h3>Tu donnes</h3><div class="choixfl rangee">${a.map(k => `<button class="fl" aria-pressed="${k === G.trocA}" data-a="troca" data-v="${k}">${fleur(k)}<span>${PL[k].nom}</span><b>${nf(e.fleurs[k])}</b></button>`).join('')}</div><h3>Tu reçois ${J.FLEURS} fleurs</h3>${Object.keys(e.vues).filter(k => k !== G.trocA).sort((x, y) => PL[y].r - PL[x].r).map(k => { const n = J.tauxTroc(G.trocA, k); return ligne(fleur(k), PL[k].nom, etoiles(PL[k].r), btn('troquer', k, `Contre ${n}`, 'petit', e.fleurs[G.trocA] < n)); }).join('')}`;
 }
 const prime = p => `<span class="cout">${ic('francs', 18)}${nf(p.francs)}${p.gelee ? ` ${ic('gelee', 18)}${p.gelee}` : ''}${p.renom ? ` <small>+${nf(p.renom)} renom</small>` : ''}</span>`;
 // Il manque des pots : le bon atelier à un geste.
