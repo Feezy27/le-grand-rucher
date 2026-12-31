@@ -7,7 +7,7 @@ import { forme, avancerForme } from './hiver.js';
 export * from './hiver.js';
 import { bonusLieu, nivLieu, coffreJour, SECRETS } from './lieux.js';
 export * from './lieux.js';
-export const VERSION = 16, CASE = 4, BORD = 9;
+export const VERSION = 17, CASE = 4, BORD = 9;
 const oui = (texte = '', plus) => ({ ok: true, texte, ...plus }), non = texte => ({ ok: false, texte });
 const borne = (x, a, b) => Math.max(a, Math.min(b, x));
 export const LOOK = { sexe: 0, corps: 1, peau: 1, yeux: 3, coiffure: 0, cheveux: 1, barbe: 0, chapeau: 2, tenue: 0, c1: 0, c2: 3, acc: 0 };
@@ -33,7 +33,7 @@ export const petitEntrepot = e => { const l = e.bat.filter(b => b.type === 'entr
 export const nbPermis = (e, type) => BATS[type].nb[nivMaison(e) - 1];
 export const nbPoses = (e, type) => e.bat.filter(b => b.type === type).length;
 export const maisonPour = (type, n) => BATS[type].nb.findIndex(k => k >= n) + 1;
-export const nivMaxi = (e, type) => type === 'maison' ? NIVEAU_MAX : Math.min(BATS[type].max || NIVEAU_MAX, nivMaison(e) + 1);
+export const nivMaxi = (e, type) => type === 'maison' ? NIVEAU_MAX : type === 'poulailler' ? Math.min(4, Math.max(1, nivMaison(e) - 3)) : Math.min(BATS[type].max || NIVEAU_MAX, nivMaison(e) + 1);
 const CHER = [1, 1.15, 1.5, 1.9, 2.3, 2.7, 3.1, 3.5]; // plus on monte, plus il faut économiser
 export function cout(type, niv) { // pour atteindre ce niveau
   const b = BATS[type], k = Math.pow(b.k, niv - 1), c = {}, rond = v => v < 100 ? Math.round(v / 5) * 5 : v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100;
@@ -72,7 +72,7 @@ export function construire(e, type, x, z, t) {
 }
 export function peutAmeliorer(e, b) {
   if (b.mort) return 'La colonie est morte.';
-  if (b.fin) return 'Déjà en travaux.'; if (enFile(e, b) >= 0) return 'Déjà dans la file.'; if (b.niv >= (BATS[b.type].max || NIVEAU_MAX)) return 'Niveau maximum'; if (b.niv >= nivMaxi(e, b.type)) return `Maison niveau ${b.niv} requise`;
+  if (b.fin) return 'Déjà en travaux.'; if (enFile(e, b) >= 0) return 'Déjà dans la file.'; if (b.niv >= (BATS[b.type].max || NIVEAU_MAX)) return 'Niveau maximum'; if (b.niv >= nivMaxi(e, b.type)) return `Maison niveau ${b.type === 'poulailler' ? b.niv + 4 : b.niv} requise`;
   const o = occupe(e); if (o) return o; const m = manque(e, cout(b.type, b.niv + 1)); return m.length ? `Il te manque : ${m.map(r => NOMRES[r]).join(', ')}` : '';
 }
 export function ameliorer(e, b, t) { const r = peutAmeliorer(e, b); if (r) return non(r); solder(e, t); recolter(e, b, t, true); payer(e, cout(b.type, b.niv + 1)); lancer(e, b, t); return oui(); }
@@ -287,11 +287,14 @@ export function avancer(e, t) {
 }
 function suivants(e, t) { while (e.attente.length && chantiers(e).length < ouvriers(e)) { const b = e.bat.find(q => q.id === e.attente[0]); e.attente.shift(); if (b) lancer(e, b, t); } }
 // JSON ne connaît pas l'infini : les coffres ouverts reviennent en null.
-export function relire(s) { let e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); if (e.version === 11) commerce(e); if (e.version === 12) secrets(e); if (e.version === 13) e = vraisMiels(e); if (e.version === 14) raisons(e); if (e.version === 15) menaces(e); return e.version === VERSION ? e : null; }
+export function relire(s) { let e = typeof s === 'string' ? JSON.parse(s) : s; if (!e || !Array.isArray(e.bat)) return null; for (const k in e.pris) if (e.pris[k] === null) e.pris[k] = Infinity; if (e.version === 10) migrer(e); if (e.version === 11) commerce(e); if (e.version === 12) secrets(e); if (e.version === 13) e = vraisMiels(e); if (e.version === 14) raisons(e); if (e.version === 15) menaces(e); if (e.version === 16) paliers(e); return e.version === VERSION ? e : null; }
 // Version 15 : un but à la fois, et des missions qui disent pourquoi améliorer.
 // Version 16 : des frelons rares, mais qui peuvent tuer une colonie. On repart sans aucun nid au village.
 const AVANT15 = ['fleur', 'nectar', 'miel1', 'stock', 'vendre', 'vue', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'trophee', 'foret', 'couper', 'maison2', 'stagiaire', 'scierie', 'ruches2', 'jardin', 'nid', 'piege', 'boutique', 'rayon', 'rucher1', 'miels6', 'commande', 'miellerie2', 'foire', 'maison3', 'equip', 'bougie', 'entrepot2', 'regions3', 'secret', 'restaurer', 'miner', 'plantes15', 'ruches3', 'miellerie3', 'national', 'comptoir', 'maison4', 'ile', 'maison5', 'stagiaire2', 'miellerie5', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
-function menaces(e) { e.version = 16; const q = AVANT15[e.quete]; e.quete = q ? RANGQ[q] : QUETES.length; e.frelons = []; e.essaims = 0; e.perdues = 0; for (const b of e.bat) if (b.type === 'ruche') { b.att = 0; b.vie = 1; } if (e.nids) { e.prochainNid = Date.now() + 2 * 3600e3; e.neuf16 = 1; } }
+// Version 17 : les protections s'ouvrent une à une avec la maison. Le guet passe avant la harpe.
+const AVANT16 = ['fleur', 'nectar', 'miel1', 'stock', 'vendre', 'vue', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'trophee', 'foret', 'couper', 'maison2', 'stagiaire', 'scierie', 'ruches2', 'jardin', 'nid', 'piege', 'boutique', 'rayon', 'rucher1', 'guet', 'miels6', 'commande', 'miellerie2', 'foire', 'maison3', 'equip', 'bougie', 'entrepot2', 'regions3', 'secret', 'restaurer', 'miner', 'plantes15', 'ruches3', 'miellerie3', 'national', 'comptoir', 'maison4', 'ile', 'maison5', 'stagiaire2', 'miellerie5', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
+function paliers(e) { e.version = 17; const q = AVANT16[e.quete]; e.quete = q ? q === 'guet' && nivType(e, 'guet') ? RANGQ.miels6 : RANGQ[q] : QUETES.length; }
+function menaces(e) { e.version = 16; const q = AVANT15[e.quete]; e.quete = q ? AVANT16.indexOf(q) : AVANT16.length; e.frelons = []; e.essaims = 0; e.perdues = 0; for (const b of e.bat) if (b.type === 'ruche') { b.att = 0; b.vie = 1; } if (e.nids) { e.prochainNid = Date.now() + 2 * 3600e3; e.neuf16 = 1; } }
 const AVANT14 = ['fleur', 'nectar', 'miel1', 'stock', 'vendre', 'vue', 'ruche2', 'rucheN2', 'plantes3', 'melange', 'fete', 'trophee', 'foret', 'couper', 'maison2', 'stagiaire', 'scierie', 'nid', 'piege', 'boutique', 'rayon', 'rucher1', 'miels6', 'commande', 'foire', 'maison3', 'equip', 'bougie', 'regions3', 'secret', 'restaurer', 'miner', 'plantes15', 'national', 'comptoir', 'ile', 'maison5', 'stagiaire2', 'europe', 'ruchers6', 'plantes36', 'grandprix', 'monde', 'premier'];
 function raisons(e) { e.version = 15; const q = AVANT14[e.quete]; e.quete = q ? AVANT15.indexOf(q) : AVANT15.length; if (passe(e, 'nectar')) e.neuf15 = 1; return e; }
 // Version 14 : des miels comme dans la vraie vie, et un hiver bien rempli. Cinq fleurs sans nectar laissent la place à de vraies plantes à miel.
@@ -339,16 +342,16 @@ export const QUETES = [
   Q('ruches2', 'Deux ruches au niveau 2', 'Pleines trop vite, elles s’arrêtent. Ajoute-leur une hausse.', e => auNiveau(e, 'ruche', 2), 2, { francs: 120 }, { bat: 'ruche' }),
   Q('jardin', 'Plante un jardin', 'Près d’une ruche : 25 % de nectar en plus, et ta fleur toute l’année.', e => nivType(e, 'jardin'), 1, { gelee: 3 }, { onglet: 'batir' }),
   Q('nid', 'Chasse un nid de frelons', 'Les frelons tuent les colonies. Apprends à attraper leur reine.', e => e.nids, 1, { francs: 150 }, { nid: 'foret' }),
-  Q('piege', 'Pose une harpe à frelons', 'Près de tes ruches, elle ralentit les dégâts des frelons.', e => nivType(e, 'piege'), 1, { gelee: 3 }, { onglet: 'batir' }),
+  Q('guet', 'Installe un guet à frelons', 'Il te prévient dès qu’une ruche est attaquée, même au loin.', e => nivType(e, 'guet'), 1, { gelee: 3 }, { onglet: 'batir' }),
   Q('boutique', 'Ouvre ta boutique', 'Elle vend à ta place, même jeu fermé.', e => nivType(e, 'marche'), 1, { francs: 80 }, { onglet: 'batir' }),
   Q('rayon', 'Remplis ta boutique', 'Sans pots en rayon, elle ne vend rien.', e => e.shop.mis || 0, 1, { gelee: 2 }, { ecran: 'boutique' }),
   Q('rucher1', 'Fonde un rucher en région', 'Il rapporte de l’argent tout le temps, sans rien faire.', e => ruchers(e) + (Object.values(e.regions).some(r => r.fin) ? 1 : 0), 1, { gelee: 4, bois: 60 }, { onglet: 'carte' }),
-  Q('guet', 'Installe un guet à frelons', 'Il te prévient dès qu’une ruche est attaquée, même au loin.', e => nivType(e, 'guet'), 1, { gelee: 3 }, { onglet: 'batir' }),
   Q('miels6', 'Crée 6 miels différents', 'Varier, c’est vendre plus cher : le marché se lasse vite.', e => nb(e.miels), 6, { francs: 300 }, { bat: 'miellerie' }),
   Q('commande', 'Livre une commande', 'Les clients paient mieux que le marché.', e => e.cmd.livrees, 1, { gelee: 3 }, { ecran: 'commandes' }),
   Q('miellerie2', 'Améliore ta miellerie', 'Un meilleur miel : plus de points au concours, plus d’argent.', e => auNiveau(e, 'miellerie', 2), 1, { gelee: 3, bois: 40 }, { bat: 'miellerie' }),
   Q('foire', 'Gagne la Foire de la région', 'Le jury veut un meilleur miel : fleurs rares et bonne miellerie.', e => e.concours.gagnes, 2, { gelee: 6 }, { onglet: 'monde' }),
-  Q('maison3', 'Maison niveau 3', 'Elle débloque l’atelier, la carrière et la ciergerie.', e => nivMaison(e), 3, { francs: 400, bois: 100 }, { bat: 'maison' }),
+  Q('maison3', 'Maison niveau 3', 'Elle débloque l’atelier, la carrière et la harpe à frelons.', e => nivMaison(e), 3, { francs: 400, bois: 100 }, { bat: 'maison' }),
+  Q('piege', 'Pose une harpe à frelons', 'Près de tes ruches, elle ralentit les dégâts des frelons.', e => nivType(e, 'piege'), 1, { gelee: 3 }, { onglet: 'batir' }),
   Q('equip', 'Améliore ton équipement', 'Bottes, besace, enfumoir : tu explores plus vite.', e => Math.max(...Object.values(e.equip)) + (e.equipFin ? 1 : 0), 2, { gelee: 5 }, { onglet: 'batir' }),
   Q('bougie', 'Fabrique des bougies', 'La cire est offerte avec ton miel : vends-la en bougies.', e => e.faits, 1, { gelee: 5 }, { onglet: 'batir' }),
   Q('entrepot2', 'Agrandis ton entrepôt', 'Les prochains travaux demandent plus de bois qu’il ne peut en garder.', e => auNiveau(e, 'entrepot', 2), 1, { bois: 150, francs: 200 }, { bat: 'entrepot' }),
@@ -361,9 +364,9 @@ export const QUETES = [
   Q('miellerie3', 'Miellerie niveau 3', 'Le jury national est difficile : il faut un miel encore meilleur.', e => auNiveau(e, 'miellerie', 3), 1, { gelee: 5 }, { bat: 'miellerie' }),
   Q('national', 'Gagne le Championnat national', 'Il ouvre le commerce avec le monde.', e => e.concours.gagnes, 3, { gelee: 10 }, { onglet: 'monde' }),
   Q('comptoir', 'Ouvre un comptoir à l’étranger', 'Tes pots s’y vendent bien plus cher.', e => nb(e.villes), 1, { francs: 1500 }, { onglet: 'monde' }),
-  Q('maison4', 'Maison niveau 4', 'Elle débloque le fournil, un 2e jardin et une 5e ruche.', e => nivMaison(e), 4, { gelee: 8 }, { bat: 'maison' }),
+  Q('maison4', 'Maison niveau 4', 'Elle débloque le fournil, le poulailler et une 5e ruche.', e => nivMaison(e), 4, { gelee: 8 }, { bat: 'maison' }),
   Q('ile', 'Explore toute l’île', 'Les fleurs les plus rares poussent au bout de l’île.', e => regs(e), 6, { francs: 2000, gelee: 10 }, { region: true }),
-  Q('maison5', 'Maison niveau 5', 'Elle débloque le logis d’un deuxième stagiaire.', e => nivMaison(e), 5, { gelee: 15 }, { bat: 'maison' }),
+  Q('maison5', 'Maison niveau 5', 'Elle débloque le logis d’un 2e stagiaire et le piège à reines.', e => nivMaison(e), 5, { gelee: 15 }, { bat: 'maison' }),
   Q('stagiaire2', 'Accueille un deuxième stagiaire', 'Bâtis-lui un logis : deux chantiers à la fois.', e => e.equipe.length, 2, { gelee: 15 }, { onglet: 'batir' }),
   Q('miellerie5', 'Miellerie niveau 5', 'Pour l’Europe, il te faut l’une des meilleures mielleries.', e => auNiveau(e, 'miellerie', 5), 1, { gelee: 10 }, { bat: 'miellerie' }),
   Q('europe', 'Gagne la Coupe d’Europe', 'Cherche les accords secrets de la miellerie.', e => e.concours.gagnes, 4, { gelee: 15 }, { onglet: 'monde' }),
@@ -409,7 +412,7 @@ export function raisonDe(e, b, t = Date.now()) {
     case 'ruche': return pleine(e, b, t) ? 'Elle est pleine et s’est arrêtée. Une hausse de plus, et elle garde le double.' : 'Une hausse de plus : elle garde deux fois plus de nectar avant de s’arrêter.';
     case 'miellerie': { const k = meilleure(e), c = CONCOURS[e.concours.gagnes]; return k && c ? `Ton meilleur miel passe de ${note(e, k)} à ${note(e, k, n)} points. Le jury en demande ${c.note}.` : 'Un meilleur miel, vendu plus cher.'; }
     case 'entrepot': { const p = tropPetit(e); return p ? `${p.b.type === 'maison' ? 'Ta maison' : BATS[p.b.type].nom} demande ${p.n} de ${NOMRES[p.r]}, tu ne peux en garder que ${p.cap}.` : 'Plus de place : rien n’est perdu quand tu es absent.'; }
-    case 'maison': { const l = Object.entries(BATS).filter(([k, q]) => k !== 'maison' && !q.decor && q.nb[n - 1] > q.nb[n - 2]).map(([k, q]) => q.nb[n - 2] ? `une ${q.nb[n - 1]}e ${q.nom.toLowerCase()}`.replace(/^une (?=\S+ (jardin))/, 'un ') : q.nom.toLowerCase()); return `Débloque : ${l.slice(0, 3).join(', ')}. Tout peut monter d’un niveau.`; }
+    case 'maison': { const l = Object.entries(BATS).filter(([k, q]) => k !== 'maison' && !q.decor && q.nb[n - 1] > q.nb[n - 2]).sort((a, b) => !!a[1].nb[n - 2] - !!b[1].nb[n - 2]).map(([k, q]) => q.nb[n - 2] ? `une ${q.nb[n - 1]}e ${q.nom.toLowerCase()}`.replace(/^une (?=\S+ (jardin))/, 'un ') : q.nom.toLowerCase()); return `Débloque : ${l.slice(0, 4).join(', ')}. Tout peut monter d’un niveau.`; }
     default: return SERT[b.type] || '';
   }
 }

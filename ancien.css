@@ -166,5 +166,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .types { display: flex; gap: 7px; overflow-x: auto; padding: 0 14px 4px; scrollbar-width: none; } .types::-webkit-scrollbar { display: none; } .types button { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 5px 13px; border-radius: 20px; background: var(--papier); font-weight: 700; font-size: .9rem; } .types button[aria-pressed=true] { background: var(--vert); color: #fff; } .cartes .vide { padding: 18px 4px; }
 @media (min-width: 760px) { .types, .cartes { justify-content: safe center; } } @media (max-height: 520px) { .types button { min-height: 34px; padding: 3px 11px; } }
 #chasse .touches { font-size: .9rem; color: var(--doux); } .bagarre:not(.libre) #ile { cursor: crosshair; }
+.carteb.ferme img { filter: grayscale(1) brightness(.75); opacity: .6; } .carteb.ferme.pasla { opacity: 1; background: #e6dfcc; } .carteb em { display: inline-flex; align-items: center; gap: 3px; line-height: 1.15; text-align: center; }
 
 .rang { margin-left: -10px; } .rang > .b { margin-left: 10px; } #avoirs .res { margin: 0 3px; }

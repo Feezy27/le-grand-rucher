@@ -43,7 +43,7 @@ export class Vie {
   aller(p, x, z, dt, v = 2.6, r = .4) { const q = p.position, dx = x - q.x, dz = z - q.z, d = hypot(dx, dz); if (d < r) return true; let X = q.x + dx / d * min(d, v * dt), Z = q.z + dz / d * min(d, v * dt); const u = p.userData; if ((u.libre || 0) <= 0) { const [a, b] = this.m.heurte(X, Z); if (hypot(a - q.x, b - q.z) < v * dt * .35) { u.bloc = (u.bloc || 0) + dt; if (u.bloc > .8) { u.bloc = 0; u.libre = 1.6; } } X = a; Z = b; } else u.libre -= dt; q.set(X, this.m.y(X, Z), Z); p.rotation.y = tourner(p.rotation.y, atan2(dx, dz), min(1, dt * 9)); return false; }
   bord(b, i = 0) { const o = this.m.bats.get(b.id); if (!o) return null; const d = o.l * 2 + .35; return [[o.x + (i % 2 ? .8 : -.8), o.z + d, PI], [o.x + d, o.z + .6, -PI / 2]][(b.id + i) % 2]; }
   equipe(e, dt, t) {
-    const m = this.m, loin = hypot(m.pos.x, m.pos.z) > 130 && !m.batir, vus = new Set(), mentor = !e.equipe.length || !J.passe(e, 'piege'); if (loin && e.equipe.length) { for (const p of this.gens.values()) if (!p.userData.guide) p.visible = false; return; }
+    const m = this.m, loin = hypot(m.pos.x, m.pos.z) > 130 && !m.batir, vus = new Set(), mentor = !e.equipe.length || !J.passe(e, 'nid'); if (loin && e.equipe.length) { for (const p of this.gens.values()) if (!p.userData.guide) p.visible = false; return; }
     const ch = J.chantiers(e), L = e.equipe.length ? e.equipe.map((s, i) => ['s' + s.i, STAGIAIRES[s.i].o, i]) : []; if (mentor) L.push(['mentor', MENTOR.o, 0]);
     L.forEach(([k, o, i]) => {
       vus.add(k); const p = this.personne(k, () => { const g = creerGens({ ...o, outil: 'marteau' }); return g; }, 4 + i * 2, 12), u = p.userData, c = k === 'mentor' ? e.equipe.length ? null : ch[0] : ch[i]; p.visible = true; u.P.outil.visible = !!c;
