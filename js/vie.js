@@ -108,7 +108,10 @@ export class Vie {
 }
 
 // ---------- Un petit théâtre par bâtiment, plus riche à chaque palier ----------
+const pouleG = c => souder([teinter(boule(.34, 1, 3, 0, .5, 0, .06, 1), c), boite(.12, .34, .3, 0, .72, -.36, c, 0, -.5), boite(.2, .34, .2, 0, .82, .26, c), boite(.09, .08, .14, 0, .84, .42, '#f0a21c'), boite(.05, .13, .2, 0, 1.04, .26, '#d9382c'), boite(.05, .1, .05, 0, .72, .37, '#d9382c'), [-1, 1].map(s => boite(.05, .28, .05, s * .11, .14, 0, '#f0a21c')), [-1, 1].map(s => boite(.02, .05, .05, s * .11, .88, .31, '#1d1d1d')), [-1, 1].map(s => boite(.06, .24, .4, s * .32, .54, 0, c))].flat());
 const ATELIERS = {
+  // Les poules picorent, courent un peu, picorent encore.
+  poulailler(o, n) { const { piece } = o, L = Array.from({ length: n + 1 }, (_, i) => ({ g: piece(pouleG(['#fbf6ea', '#a9643a', '#e0a860', '#4a3a34', '#f3e4c4'][i]), al(-1.5, 2), .12, al(.3, 2.2)), t: al(0, 3), b: null })); return (dt, t) => { for (const [i, q] of L.entries()) { const p = q.g.position; q.t -= dt; if (q.b) { const x = q.b[0] - p.x, z = q.b[1] - p.z, d = hypot(x, z); if (d < .1) q.b = null; else { const v = min(d, dt * 1.3); p.x += x / d * v; p.z += z / d * v; q.g.rotation.y = tourner(q.g.rotation.y, atan2(x, z), dt * 9); q.g.rotation.x = 0; p.y = .12 + abs(sin(t * 14 + i)) * .06; } } else { p.y = .12; q.g.rotation.x = sin(t * 7 + i * 2) > .2 ? .55 : 0; if (q.t < 0) { q.t = al(2, 5); q.b = [al(-2.2, 2.3), al(.2, 2.3)]; } } } }; },
   scierie(o, n) {
     const { piece, qui, vie } = o, w = n < 2 ? qui('bucheron', .5, 2.2, PI, .12, { outil: 'hache' }) : qui('bucheron', -.2, 1.75, PI, .12), P = [];
     if (n < 2) { // une hache, un billot
