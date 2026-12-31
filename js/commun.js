@@ -52,7 +52,7 @@ export const gain = c => `<span class="cout">${Object.entries(c).filter(x => x[1
 export const barre = (d, f) => `<div class="pg" data-d="${Math.round(d)}" data-f="${Math.round(f)}"><i></i><b></b></div>`;
 export function tictac(racine, t) { for (const p of racine.querySelectorAll('[data-f]')) { const d = +p.dataset.d, f = +p.dataset.f; p.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, (t - d) / (f - d)))})`; const x = temps((f - t) / 1000); if (p.lastChild.textContent !== x) p.lastChild.textContent = x; } for (const p of racine.querySelectorAll('[data-prix]')) { const x = String(J.prixHate(+p.dataset.prix - t)); if (p.textContent !== x) p.textContent = x; } }
 export const pot = (c, t = 44) => `<svg class="pot" viewBox="0 0 40 48" width="${t * .84}" height="${t}" aria-hidden="true"><path d="M8 11h24q5 4 5 9v19q0 6-6 6H9q-6 0-6-6V20q0-5 5-9z" style="fill:${c}" stroke="#00000022" stroke-width="1.5"/><path d="M8 20v17" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".55"/><rect x="7" y="2.5" width="26" height="9" rx="2.5" fill="#17463d"/></svg>`;
-export const fleur = (id, cl = '') => `<span class="pl ${cl}">${planche(id)}</span>`;
+export const fleur = (id, cl = '') => id === 'toutes' ? ic('nectar', 40) : `<span class="pl ${cl}">${planche(id)}</span>`;
 export const RARE = ['', 'Commune', 'Peu commune', 'Rare', 'Légendaire'];
 export const etoiles = r => `<span class="et r${r}" title="${RARE[r]}">${'★'.repeat(r)}</span>`;
 export const btn = (a, v, t, cl = '', off = '') => `<button class="b ${cl}" data-a="${a}" data-v="${h(v)}"${off ? ' disabled' : ''}>${t}</button>`;

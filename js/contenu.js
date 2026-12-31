@@ -43,6 +43,8 @@ const FLO = { pissenlit: 'pea', trefle: 'pe', colza: 'p', sainfoin: 'e', pommier
 const POLLEN = ['anemone', 'noisetier', 'reine', 'tussilage'], RARES = ['pommier', 'merisier', 'prunellier', 'aubepine', 'erable', 'saule', 'sauge', 'origan', 'menthe', 'bourrache', 'viperine'];
 for (const p of PLANTES) { p.pollen = POLLEN.includes(p.id); p.rare = RARES.includes(p.id); } for (const p of PLANTES) p.s = [...FLO[p.id]].map(c => 'peah'.indexOf(c)).sort();
 export const PL = Object.fromEntries(PLANTES.map(p => [p.id, p]));
+// Le miel toutes fleurs : rien à cueillir, il boit le nectar en trop. Ce n’est pas une plante de l’herbier.
+PL.toutes = { id: 'toutes', nom: 'Toutes fleurs', reg: 'vallee', r: 1, c: '#f0b13a', miel: '#d99a2c', s: [0, 1, 2, 3] };
 
 // Accords : des mélanges qui valent moitié plus que la somme de leurs fleurs.
 const A = (nom, ...pl) => ({ nom, pl: pl.sort(), cle: pl.sort().join('+') });
@@ -62,7 +64,7 @@ export const BATS = {
   ruche: { nom: 'Ruche', quoi: 'Produit du nectar. Davantage à côté d’un jardin.', l: 1, nb: [2, 3, 4, 5, 6, 7, 8, 10], cout: { francs: 40, bois: 15 }, k: 2, t: .7 },
   miellerie: { nom: 'Miellerie', quoi: 'Transforme fleurs et nectar en miel.', l: 2, nb: [1, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 60, bois: 30 }, k: 2.15, t: 1 },
   scierie: { nom: 'Scierie', quoi: 'Produit du bois.', l: 2, nb: [0, 1, 1, 1, 1, 2, 2, 2], cout: { francs: 90, bois: 30 }, k: 2, t: .9 },
-  entrepot: { nom: 'Entrepôt', quoi: 'Stocke plus de nectar, bois et pierre.', l: 2, nb: [1, 1, 1, 1, 1, 1, 1, 1], cout: { francs: 60, bois: 40 }, k: 2, t: .8 },
+  entrepot: { nom: 'Entrepôt', quoi: 'Stocke plus de nectar, bois et pierre. Les places s’ajoutent.', l: 2, nb: [1, 1, 2, 2, 2, 2, 2, 2], cout: { francs: 60, bois: 40 }, k: 2, t: .8 },
   jardin: { nom: 'Jardin', quoi: 'Fait pousser ta fleur toute l’année et nourrit les ruches voisines.', l: 2, nb: [0, 1, 1, 2, 2, 3, 3, 4], cout: { francs: 110, bois: 40 }, k: 2, t: .8 },
   carriere: { nom: 'Carrière', quoi: 'Produit de la pierre.', l: 2, nb: [0, 0, 1, 1, 1, 1, 2, 2], cout: { francs: 220, bois: 120 }, k: 2, t: .9 },
   atelier: { nom: 'Atelier', quoi: 'Améliore ton équipement.', l: 2, nb: [0, 0, 1, 1, 1, 1, 1, 1], cout: { francs: 260, bois: 140 }, k: 2.1, t: 1 },

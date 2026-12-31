@@ -24,7 +24,12 @@ export function hasard(e) { e.graine = (e.graine + 0x6D2B79F5) | 0; let t = e.gr
 // ---------- Village ----------
 export const nivMaison = e => e.bat.find(b => b.type === 'maison').niv;
 export const nivType = (e, type) => Math.max(0, ...e.bat.filter(b => b.type === type).map(b => b.niv));
-export const capacite = e => { const n = nivType(e, 'entrepot'); return [250, 500, 1100, 2500, 5500, 12000, 26000, 56000, 120000][n]; };
+const PLACE = [250, 500, 1100, 2500, 5500, 12000, 26000, 56000, 120000];
+export const capacite = e => { const l = e.bat.filter(b => b.type === 'entrepot' && b.niv); return l.length ? l.reduce((a, b) => a + PLACE[b.niv], 0) : PLACE[0]; }; // deux entrepôts : les places s’ajoutent
+// Celui qu’il vaut mieux agrandir : le plus petit, s’il n’est pas déjà en travaux.
+export const deuxieme = e => nivMaison(e) >= 3 && nbPoses(e, 'entrepot') < nbPermis(e, 'entrepot');
+const plein = (e, r) => `Entrepôt plein de ${NOMRES[r]}. ${deuxieme(e) ? 'Construis-en un deuxième.' : 'Agrandis-le.'}`;
+export const petitEntrepot = e => { const l = e.bat.filter(b => b.type === 'entrepot' && b.niv).sort((a, b) => a.niv - b.niv); return l.find(b => !enTravaux(e, b)) || l[0]; };
 export const nbPermis = (e, type) => BATS[type].nb[nivMaison(e) - 1];
 export const nbPoses = (e, type) => e.bat.filter(b => b.type === type).length;
 export const maisonPour = (type, n) => BATS[type].nb.findIndex(k => k >= n) + 1;
@@ -89,7 +94,7 @@ export const prixSaison = 3;
 export function dormir(e, t) { if (!e.an) return non('L’année n’a pas encore commencé.'); if (e.gelee < prixSaison) return non('Il te manque de la gelée royale.'); solder(e, t); e.gelee -= prixSaison; e.an -= saison(e, t).fin - t; return oui(); }
 
 // ---------- Production ----------
-const PAR_MIN = { ruche: n => 3.6 * Math.pow(1.4, n - 1), scierie: n => 4 * Math.pow(1.6, n - 1), carriere: n => 3 * Math.pow(1.6, n - 1) };
+const PAR_MIN = { ruche: n => 3.2 * Math.pow(1.27, n - 1), scierie: n => 2.8 * Math.pow(1.5, n - 1), carriere: n => 2.2 * Math.pow(1.5, n - 1) };
 export const PRODUIT = { ruche: 'nectar', scierie: 'bois', carriere: 'pierre' };
 // Une ruche travaille mieux près des jardins et des massifs : c'est ce qui rend le plan du village intéressant.
 const milieu = b => { const l = BATS[b.type].l / 2; return [b.x + l, b.z + l]; };
@@ -108,7 +113,7 @@ export function solder(e, t) { const l = e.bat.filter(b => b.type === 'ruche' &&
 export function recolter(e, b, t, muet) {
   const n = enAttente(e, b, t); if (n < 1) return non('');
   if (b.type === 'jardin') { e.fleurs[b.pl] = (e.fleurs[b.pl] || 0) + n; b.acc = brut(e, b, t) - n; b.maj = t; return oui(`+${n} ${PL[b.pl].nom}`, { n, quoi: b.pl }); }
-  const r = PRODUIT[b.type], place = Math.max(0, capacite(e) - e.res[r]), k = Math.min(n, place); if (k <= 0) return muet ? non('') : non(`Entrepôt plein de ${NOMRES[r]}. Améliore-le.`);
+  const r = PRODUIT[b.type], place = Math.max(0, capacite(e) - e.res[r]), k = Math.min(n, place); if (k <= 0) return muet ? non('') : non(plein(e, r));
   e.res[r] += k; b.acc = brut(e, b, t) - k; b.maj = t; return oui(`+${k} ${NOMRES[r]}`, { n: k, quoi: r });
 }
 export function semer(e, b, pl, t) { if (!e.vues[pl]) return non('Trouve d’abord cette plante.'); recolter(e, b, t, true); b.pl = pl; b.maj = t; return oui(`${PL[pl].nom} : c’est semé.`); }
@@ -119,7 +124,7 @@ export const cleMiel = pl => [...pl].sort().join('+');
 export const plDe = cle => cle.split('+');
 const VAL = [0, 5, 11, 24, 60];
 export const pureRare = pl => pl.length === 1 && !!PL[pl[0]].rare; // un miel pur de pommier, d'aubépine… : rare et cher
-export const valeur = cle => { const pl = plDe(cle), v = pl.reduce((s, p) => s + VAL[Math.min(4, PL[p].r + (pureRare(pl) ? 1 : 0))], 0) * (1 + .25 * (pl.length - 1)); return v * (ACC[cle] ? 1.5 : 1); };
+export const valeur = cle => { if (cle === 'toutes') return 3; const pl = plDe(cle), v = pl.reduce((s, p) => s + VAL[Math.min(4, PL[p].r + (pureRare(pl) ? 1 : 0))], 0) * (1 + .25 * (pl.length - 1)); return v * (ACC[cle] ? 1.5 : 1); };
 export const qualite = e => 1 + .1 * (Math.max(1, nivType(e, 'miellerie')) - 1);
 export const prix = (e, cle) => Math.round(valeur(cle) * qualite(e) * (1 + .06 * nivType(e, 'marche')));
 // Le marché se lasse : chaque pot vendu fait baisser le prix de ce miel, qui remonte en une heure ou deux. Il faut varier.
@@ -129,34 +134,34 @@ export function gainVente(e, cle, n, t = Date.now()) { const v = lasse(e.miels[c
 export const gout = (e, niv = nivType(e, 'miellerie')) => 1 + .18 * (Math.max(1, niv) - 1); // le jury regarde surtout la miellerie
 export const note = (e, cle, niv) => Math.min(99, Math.round(100 * (1 - Math.exp(-valeur(cle) * gout(e, niv) / 92))));
 const de = n => (/^[aeiouyéèêh]/i.test(n) ? 'd’' : 'de ') + n.charAt(0).toLowerCase() + n.slice(1);
-export const nomMiel = cle => { if (ACC[cle]) return ACC[cle].nom; const n = plDe(cle).map(p => PL[p].nom); return n.length === 1 ? 'Miel ' + de(n[0]) : n.length === 2 ? `${n[0]} et ${n[1].toLowerCase()}` : `${n[0]}, ${n[1].toLowerCase()} et ${n[2].toLowerCase()}`; };
+export const nomMiel = cle => { if (cle === 'toutes') return 'Miel toutes fleurs'; if (ACC[cle]) return ACC[cle].nom; const n = plDe(cle).map(p => PL[p].nom); return n.length === 1 ? 'Miel ' + de(n[0]) : n.length === 2 ? `${n[0]} et ${n[1].toLowerCase()}` : `${n[0]}, ${n[1].toLowerCase()} et ${n[2].toLowerCase()}`; };
 export function couleurMiel(cle) { const c = [0, 0, 0], pl = plDe(cle); for (const p of pl) [1, 3, 5].forEach((i, k) => c[k] += parseInt(PL[p].miel.slice(i, i + 2), 16) ** 2 / pl.length); return `rgb(${c.map(v => Math.round(Math.sqrt(v))).join(',')})`; }
-export const FLEURS = 3, fleursPour = pl => pureRare(pl) ? 9 : FLEURS, fleurUtile = (e, k) => (e.fleurs[k] || 0) >= FLEURS && !PL[k].pollen;
+export const FLEURS = 3, fleursPour = pl => pl[0] === 'toutes' ? 0 : pureRare(pl) ? 9 : FLEURS, fleurUtile = (e, k) => (e.fleurs[k] || 0) >= FLEURS && !PL[k].pollen;
 export const nbCuves = e => 1 + Math.floor(nivType(e, 'miellerie') / 2), nbPots = e => 3 + nivType(e, 'miellerie');
-export const nectarMiel = (e, cle) => Math.round(7 * nbPots(e) * plDe(cle).reduce((s, p) => s + [0, 1, 1.7, 3, 5][PL[p].r], 0) * Math.pow(1.35, nivType(e, 'miellerie') - 1)); // un grand miel boit beaucoup de nectar
+export const nectarMiel = (e, cle) => Math.round(8 * nbPots(e) * (cle === 'toutes' ? 2.5 : plDe(cle).reduce((s, p) => s + [0, 1, 1.7, 3, 5][PL[p].r], 0)) * Math.pow(1.35, nivType(e, 'miellerie') - 1)); // un grand miel boit beaucoup de nectar
 export const dureeMiel = (e, cle, k = 1) => Math.round([0, 12, 45, 150, 420][Math.max(...plDe(cle).map(p => PL[p].r))] * plDe(cle).length ** .5 * (1 - .06 * (nivType(e, 'miellerie') - 1)) * (1 - bonusLieu(e, 'marais')) * k ** .6); // une grosse cuvée va plus vite que plusieurs petites
 // Combien de fois la recette, au plus, avec les fleurs et le nectar en stock ?
-export const maxMiel = (e, pl) => pl.length && !pl.some(p => PL[p].pollen) ? Math.max(0, Math.floor(Math.min(...pl.map(p => (e.fleurs[p] || 0) / fleursPour(pl)), e.res.nectar / nectarMiel(e, cleMiel(pl))))) : 0;
+export const maxMiel = (e, pl) => pl.length && !pl.some(p => PL[p].pollen) ? Math.max(0, Math.floor(Math.min(...(pl[0] === 'toutes' ? [] : pl.map(p => (e.fleurs[p] || 0) / fleursPour(pl))), e.res.nectar / nectarMiel(e, cleMiel(pl))))) : 0;
 export function peutMiel(e, pl) {
   if (!pl.length) return 'Choisis une fleur'; if (e.lots.length >= nbCuves(e)) return 'Toutes les cuves sont prises';
   const po = pl.find(q => PL[q].pollen); if (po) return `${PL[po].nom} : du pollen, mais pas de miel`; const f = fleursPour(pl), p = pl.find(q => (e.fleurs[q] || 0) < f); if (p) return `Il te faut ${f} × ${PL[p].nom}`; const n = nectarMiel(e, cleMiel(pl)); return e.res.nectar < n ? `Il te faut ${n} de nectar` : '';
 }
-export function preparer(e, pl, t, k = 1) { const r = peutMiel(e, pl); if (r) return non(r); const cle = cleMiel(pl); k = borne(Math.floor(k) || 1, 1, maxMiel(e, pl)); for (const p of pl) e.fleurs[p] -= fleursPour(pl) * k; e.res.nectar -= nectarMiel(e, cle) * k; const l = { id: e.prochain++, cle, n: nbPots(e) * k, debut: t, fin: t + dureeMiel(e, cle, k) * 1000 }; e.lots.push(l); return oui('', { l }); }
+export function preparer(e, pl, t, k = 1) { const r = peutMiel(e, pl); if (r) return non(r); const cle = cleMiel(pl); k = borne(Math.floor(k) || 1, 1, maxMiel(e, pl)); if (pl[0] !== 'toutes') for (const p of pl) e.fleurs[p] -= fleursPour(pl) * k; e.res.nectar -= nectarMiel(e, cle) * k; const l = { id: e.prochain++, cle, n: nbPots(e) * k, debut: t, fin: t + dureeMiel(e, cle, k) * 1000 }; e.lots.push(l); return oui('', { l }); }
 export function sortir(e, l, t) { // mettre en pots
   if (l.fin > t) return non(''); e.lots = e.lots.filter(q => q !== l); const neuf = !e.miels[l.cle]; const m = e.miels[l.cle] ||= { n: 0, t }; m.n += l.n; e.cire += Math.ceil(l.n / 3); if (neuf) e.renom += Math.round(valeur(l.cle) * .5); return oui('', { neuf, cle: l.cle, n: l.n });
 }
 export function vendre(e, cle, n, t = Date.now()) { const m = e.miels[cle]; n = Math.min(n, m?.n || 0); if (!n) return non(''); const f = gainVente(e, cle, n, t); m.v = lasse(m, t) + n; m.tv = t; m.n -= n; e.res.francs += f; e.vendu += f; return oui(`+${f} francs`, { f }); }
 
 // ---------- Exploration ----------
-export const REPOUSSE = { fleur: 240000, bois: 600000, pierre: 600000, gros: 1500000, essaim: 3600000 };
+export const REPOUSSE = { fleur: 240000, bois: 1080000, pierre: 1080000, gros: 2400000, essaim: 3600000 };
 export const cueilli = (e, id, t) => (e.pris[id] || 0) > t;
 export function cueillir(e, id, pl, t) {
   if (cueilli(e, id, t)) return non('Ça repousse.'); if (!enFleur(e, pl, t)) return non(`Pas en fleur. Reviens ${SAISONS[PL[pl].s[0]].le}.`); const neuf = !e.vues[pl], n = 2 + e.equip.besace + nivLieu(e, 'montagne'); e.pris[id] = t + REPOUSSE.fleur * (.6 + .4 * PL[pl].r); e.fleurs[pl] = (e.fleurs[pl] || 0) + n; if (neuf) { e.vues[pl] = t; e.renom += [0, 10, 25, 70, 200][PL[pl].r]; e.gelee += PL[pl].r; } return oui(`+${n} ${PL[pl].nom}`, { neuf, n });
 }
 // Petit bois et cailloux : un geste. Arbre à couper et filon : trois coups, mais trois fois plus.
 export const COUPS = 3;
-export const butin = (e, quoi, gros) => Math.round((quoi === 'bois' ? gros ? 34 : 12 : gros ? 26 : 9) * (1 + .4 * (e.equip.besace - 1)) * (1 + .3 * (nivMaison(e) - 1)));
-export function ramasser(e, id, quoi, t, gros) { if (cueilli(e, id, t)) return non(''); const n = gagner(e, quoi, butin(e, quoi, gros)); if (!n) return non(`Entrepôt plein de ${NOMRES[quoi]}.`); e.pris[id] = t + REPOUSSE[gros ? 'gros' : quoi]; if (gros) e[quoi === 'bois' ? 'coupes' : 'mines']++; return oui(`+${n} ${NOMRES[quoi]}`, { n }); }
+export const butin = (e, quoi, gros) => Math.round((quoi === 'bois' ? gros ? 34 : 12 : gros ? 26 : 9) * (1 + .4 * (e.equip.besace - 1)) * (1 + .15 * (nivMaison(e) - 1)));
+export function ramasser(e, id, quoi, t, gros) { if (cueilli(e, id, t)) return non(''); const n = gagner(e, quoi, butin(e, quoi, gros)); if (!n) return non(plein(e, quoi)); e.pris[id] = t + REPOUSSE[gros ? 'gros' : quoi]; if (gros) e[quoi === 'bois' ? 'coupes' : 'mines']++; return oui(`+${n} ${NOMRES[quoi]}`, { n }); }
 export function essaim(e, id, t) { if (cueilli(e, id, t)) return non(''); e.pris[id] = t + REPOUSSE.essaim; e.gelee += 2; e.essaims = (e.essaims || 0) + 1; const n = gagner(e, 'nectar', 15 * nivMaison(e)); return oui(`+1 essaim, +2 gelée royale${n ? `, +${n} nectar` : ''}`); }
 export function coffre(e, id, reg, t = Date.now()) { if (id[0] === 't') return coffreJour(e, id, t); if (e.pris[id]) return non(''); e.pris[id] = Infinity; e.regions[reg].coffres++; const f = Math.round(70 * REG[reg].diff ** 2); e.res.francs += f; e.gelee += 4; return oui(`+${f} francs, +4 gelée royale`); }
 export function decouvrir(e, reg) { const r = e.regions[reg]; if (r.vue) return false; r.vue = true; e.renom += 60; e.gelee += 3; return true; }
@@ -380,7 +385,7 @@ export function cible(e) {
   const m = MONTER[quete(e)?.id]; if (!m) return null; const [type, n, nb = 1] = m, l = e.bat.filter(b => b.type === type), reste = l.filter(b => b.niv < n).sort((a, b) => !!a.mort - !!b.mort || b.niv - a.niv || a.id - b.id), ok = l.length - reste.length;
   const c = reste.filter(b => enTravaux(e, b)); if (ok + c.length >= nb) return ok >= nb ? null : { attend: c[0] }; const b = reste.find(q => !enTravaux(e, q)); if (!b) return { attend: c[0] };
   if (b.niv >= nivMaxi(e, type)) { const h = e.bat.find(q => q.type === 'maison'); return enTravaux(e, h) ? { attend: h } : { b: h }; }
-  const ent = e.bat.find(q => q.type === 'entrepot'), k = coutDe(e, b), cap = capacite(e); return enTravaux(e, ent) && ['bois', 'pierre', 'nectar'].some(r => k[r] > cap) ? { attend: ent } : { b };
+  const ent = petitEntrepot(e), k = coutDe(e, b), cap = capacite(e); return enTravaux(e, ent) && ['bois', 'pierre', 'nectar'].some(r => k[r] > cap) ? { attend: ent } : { b };
 }
 export const RANGQ = Object.fromEntries(QUETES.map((q, i) => [q.id, i]));
 export const passe = (e, id) => e.quete > RANGQ[id]; // mission déjà réussie ?
