@@ -15,7 +15,7 @@ const faux = (type, niv) => ({ bat: [{ type, niv }], res: {} });
 export function effet(e, b, niv) {
   const n = x => x < 10 ? x.toFixed(1).replace('.', ',').replace(',0', '') : nf(x);
   switch (b.type) {
-    case 'ruche': case 'scierie': case 'carriere': return `${n(J.debit(e, b, niv))} ${J.NOMRES[J.PRODUIT[b.type]]} par minute`;
+    case 'ruche': return `${n(J.debit(e, b, niv))} nectar par minute, garde ${nf(J.reserve(e, b, niv))}`; case 'scierie': case 'carriere': return `${n(J.debit(e, b, niv))} ${J.NOMRES[J.PRODUIT[b.type]]} par minute`;
     case 'entrepot': return `${nf(J.capacite(faux('entrepot', niv)))} de chaque`;
     case 'miellerie': { const f = faux('miellerie', niv), c = J.nbCuves(f); return `${c} cuve${c > 1 ? 's' : ''}, ${J.nbPots(f)} pots par cuve`; }
     case 'marche': return `${J.nbRayons(niv)} rayons de ${J.capRayon(niv)}, prix de tes produits +${6 * niv} %`;
@@ -42,10 +42,10 @@ export const ECRANS = {
     if (b.niv && b.type === 'marche') s += btn('ouvrir', 'boutique', 'Gérer ma boutique', 'large');
     if (b.niv && PRODUITS.some(p => p.bat === b.type)) s += fabrique(G, b);
     if (b.type === 'jardin' && b.niv) s += `<h3>Fleur cultivée</h3><div class="choixfl">${Object.keys(e.vues).map(k => `<button class="fl" aria-pressed="${b.pl === k}" data-a="semer" data-v="${b.id}:${k}">${fleur(k)}<span>${PL[k].nom}</span></button>`).join('')}</div>`;
-    if (b.type === 'ruche' && b.niv) { const v = Math.round(J.bonusRuche(e, b) * 100); s += `<p class="note">${v ? `Fleurs voisines : nectar +${v} %` : 'Près d’un jardin, elle produit 25 % de plus.'}</p>`; }
+    if (b.type === 'ruche' && b.niv) { const f = J.pleine(e, b, t) ? 1 : Math.floor(J.remplie(e, b, t) * 50) / 50; s += `<div class="plein ${f > .985 ? 'stop' : ''}"><i style="transform:scaleX(${f})"></i><b>${f > .985 ? 'Pleine : les abeilles s’arrêtent' : `Remplie à ${Math.round(f * 100)} %`}</b></div>`; const v = Math.round(J.bonusRuche(e, b) * 100); s += `<p class="note">${v ? `Fleurs voisines : nectar +${v} %` : 'Près d’un jardin, elle produit 25 % de plus.'}</p>`; }
     if (!b.fin && J.enFile(e, b) < 0 && !max) {
       const n = b.niv + 1, c = J.cout(b.type, n), r = J.peutAmeliorer(e, b), nv = b.type === 'maison' ? nouveautes(n) : null;
-      s += `<div class="bloc"><h3>Niveau ${n}</h3>${nv ? `<p>Débloque</p><div class="vigs">${nv.map(x => `<span><img src="${G.vig[x.k] || ''}" alt="">${x.b.nom}${x.n > 1 ? ' ×' + x.n : ''}</span>`).join('')}</div>` : `<p class="avant">${effet(e, b, b.niv)}<em>${effet(e, b, n)}</em></p>`}
+      s += `<div class="bloc"><h3>Niveau ${n}</h3>${nv ? '' : `<p class="pq">${h(J.raisonDe(e, b, t))}</p>`}${nv ? `<p>Débloque</p><div class="vigs">${nv.map(x => `<span><img src="${G.vig[x.k] || ''}" alt="">${x.b.nom}${x.n > 1 ? ' ×' + x.n : ''}</span>`).join('')}</div>` : `<p class="avant">${effet(e, b, b.niv)}<em>${effet(e, b, n)}</em></p>`}
       <p class="couts">${cout(e, c)}<span class="cout">${ic('temps', 18)}${temps(J.duree(b.type, n) * J.vitesseTravaux(e))}</span></p>${btn('ameliorer', b.id, J.chantiers(e).length >= J.ouvriers(e) ? 'Mettre dans la file' : 'Améliorer', r ? 'large' : 'fort large', r)}${r ? raison(e, r, c) : ''}</div>`;
     } else if (max && !B.decor && b.type !== 'ouvrier') s += `<p class="fini">Niveau maximum : ${effet(e, b, b.niv)}</p>`;
     s += `<div class="rang">${btn('deplacer', b.id, 'Déplacer', 'petit')}</div>`;
@@ -59,10 +59,18 @@ export const ECRANS = {
     if (!e.equipe.length) s += qui(G.vig.mentor, MENTOR.nom, ' <small>ton mentor</small>', l[0], 'Libre. Lance une amélioration !'); e.equipe.forEach((x, i) => { const k = J.niveauStage(x), suiv = J.NIV_STAGE[k]; s += qui(G.vig['s' + x.i], STAGIAIRES[x.i].nom, ` <small>niveau ${k}</small>`, l[i], 'Libre. Lance une amélioration !') + (suiv ? `<div class="mini-xp" title="Expérience"><i style="width:${(x.xp - J.NIV_STAGE[k - 1]) / (suiv - J.NIV_STAGE[k - 1]) * 100}%"></i><b>${x.xp}/${suiv} chantiers</b></div>` : ''); });
     s += `<p class="note">${e.equipe.length ? `Ton équipe travaille ${Math.round((1 - J.vitesseTravaux(e)) * 100)} % plus vite grâce à son expérience.` : 'Bientôt, tu formeras ton propre stagiaire.'}</p>`; if (e.equipe.length === 1) s += `<p class="note">Un 2e stagiaire arrive avec la maison niveau 5.</p>`;
     s += `<h3>File de travaux <small>${e.attente.length}/${J.fileMax(e)}</small></h3>${e.attente.length ? e.attente.map((id, i) => { const b = e.bat.find(q => q.id === id); return ligne(`<img class="vi" src="${G.vig[b.type]}" alt="">`, `${i + 1}. ${BATS[b.type].nom}`, `Niveau ${b.niv + 1}, ${temps(J.duree(b.type, b.niv + 1) * J.vitesseTravaux(e))}`, btn('annuler', b.id, 'Annuler', 'petit')); }).join('') : '<p class="note">Remplis-la avant de quitter : tout avance même jeu fermé.</p>'}`;
-    const p = e.bat.filter(b => !J.peutAmeliorer(e, b)).sort((a, b) => J.duree(b.type, b.niv + 1) - J.duree(a.type, a.niv + 1)).slice(0, 6); if (p.length) s += `<h3>Prêt à améliorer</h3>${p.map(b => ligne(`<img class="vi" src="${G.vig[b.type]}" alt="">`, `${BATS[b.type].nom} <small>niveau ${b.niv + 1}</small>`, `${cout(e, J.cout(b.type, b.niv + 1))} <span class="cout">${ic('temps', 16)}${temps(J.duree(b.type, b.niv + 1) * J.vitesseTravaux(e))}</span>`, btn('ameliorer', b.id, l.length >= n ? 'Ajouter' : 'Lancer', 'petit fort'))).join('')}`;
+    const tous = e.quete ? J.conseils(e, t) : [], p = [...tous.slice(0, 1), ...tous.slice(1).filter(q => !q.r).slice(0, 3)]; if (p.length) s += `<h3>Quoi améliorer ?</h3>${p.map(({ b, r }, i) => ligne(`<img class="vi" src="${G.vig[b.type]}" alt="">`, `${i ? '' : '<span class="premier">Le plus utile</span>'}${BATS[b.type].nom} <small>niveau ${b.niv + 1}</small>`, `<span class="pq">${h(J.raisonDe(e, b, t))}</span>${cout(e, J.cout(b.type, b.niv + 1))} <span class="cout">${ic('temps', 16)}${temps(J.duree(b.type, b.niv + 1) * J.vitesseTravaux(e))}</span>`, r ? btn('bat', b.id, 'Voir', 'petit') : btn('ameliorer', b.id, l.length >= n ? 'Ajouter' : 'Lancer', 'petit' + (i ? '' : ' fort')), i ? '' : 'conseille')).join('')}`;
     for (const k in e.regions) { const r = e.regions[k]; if (r.fin) s += `<div class="bloc"><p class="gros">Rucher : ${REG[k].nom}, niveau ${r.niv + 1}</p>${barre(r.debut, r.fin)}${hateBtn(e, 'reg:' + k, r.fin, t)}</div>`; }
     for (const k in e.villes) { const v = e.villes[k]; if (v.finNiv) s += `<div class="bloc"><p class="gros">Comptoir : ${VILLES.find(q => q.id === k).nom}</p>${barre(v.debutNiv, v.finNiv)}${hateBtn(e, 'ville:' + k, v.finNiv, t)}</div>`; }
     return { titre: 'Équipe et travaux', sous: `${Math.min(n, l.length)} chantier${l.length > 1 ? 's' : ''} sur ${n}`, html: s };
+  },
+  // ---------- Le chemin : les grands concours, et les étapes jusqu'au prochain ----------
+  chemin(G) {
+    const e = G.e, b = J.but(e); if (!b) return { titre: 'Mon chemin', sous: 'Tu es n°1 mondial !', html: `<div class="grande">${ic('coupe', 120)}</div>` };
+    const c = CONCOURS[b.i], k = J.meilleure(e), n = k ? J.note(e, k) : 0; let s = `<ol class="route">${J.BUTS.map((q, i) => `<li class="${i < b.i ? 'ok' : i === b.i ? 'la' : ''}"><i>${i < b.i ? ic('coupe', 20) : i + 1}</i>${q.t}</li>`).slice(Math.max(0, b.i - 1), b.i + 2).join('')}</ol>`;
+    if (c) s += `<div class="jauge"><i style="width:${n}%" class="${n >= c.note ? 'ok' : ''}"></i><b style="left:${c.note}%"><span>${c.note}</span></b></div><p class="centre">${n >= c.note ? 'Ton meilleur miel suffit au jury !' : `Ton meilleur miel : <b>${n}</b> points sur ${c.note}`}</p>`;
+    const l = J.QUETES.slice(b.d, b.f + 1), i0 = e.quete - b.d; s += `<h3>Les étapes <small>${b.fait}/${b.n}</small></h3>${l.map((q, i) => i < i0 - 1 || i > i0 + 3 && i < l.length - 1 ? '' : `<div class="pas ${i < i0 ? 'ok' : i === i0 ? 'la' : ''}"><i>${i < i0 ? '✓' : i + 1 + b.d - b.d}</i><div><strong>${q.t}</strong>${i === i0 && q.x ? `<span>${q.x}</span>` : ''}</div></div>`).join('')}`;
+    return { titre: 'Mon chemin', sous: 'Chaque concours gagné ouvre le suivant.', html: s };
   },
   // ---------- D'où vient chaque ressource ----------
   ressources(G, k) {

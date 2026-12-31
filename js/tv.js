@@ -6,7 +6,7 @@ import qrcode from './qr.min.js';
 
 export const estTele = /SMART-?TV|Tizen(?!.*Mobile)|Web0S|webOS|NetCast|HbbTV|VIDAA|BRAVIA|\bAFT|Google ?TV|Android ?TV|AppleTV|CrKey|Viera/i.test(navigator.userAgent);
 const surSite = () => /\.github\.io$|^localhost$/.test(location.hostname), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const CACHE = ['grand-rucher-tv-1', 'grand-rucher-tv-2', 'grand-rucher-tv-3'], MIROIR = ['bmoi', 'avoirs', 'mission', 'saison', 'mode', 'rentrer', 'coups', 'agir', 'bas', 'barrebat', 'feuille', 'createur', 'voile', 'parties', 'entree', 'chasse'];
+const CACHE = ['grand-rucher-tv-1', 'grand-rucher-tv-2', 'grand-rucher-tv-3'], MIROIR = ['bmoi', 'avoirs', 'mission', 'idee', 'saison', 'mode', 'rentrer', 'coups', 'agir', 'bas', 'barrebat', 'feuille', 'createur', 'voile', 'parties', 'entree', 'chasse'];
 const lireCle = k => { try { return localStorage.getItem(k); } catch { return null; } }, ecrire = (k, s) => { try { localStorage.setItem(k, s); } catch {} };
 
 // X : ce que le jeu prête (voir la fin de ui.js).

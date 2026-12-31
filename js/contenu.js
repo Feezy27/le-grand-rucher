@@ -105,11 +105,11 @@ export const EQUIP = {
 };
 export const CONCOURS = [
   { nom: 'Fête du village', note: 9, t: 20, francs: 120, gelee: 5, renom: 40, ech: 'Village' },
-  { nom: 'Foire de la région', note: 32, t: 180, francs: 500, gelee: 8, renom: 150, ech: 'Région' },
-  { nom: 'Championnat national', note: 52, t: 900, francs: 1400, gelee: 12, renom: 500, ech: 'Pays' },
-  { nom: 'Coupe d’Europe', note: 72, t: 3600, francs: 4500, gelee: 20, renom: 1300, ech: 'Europe' },
-  { nom: 'Grand Prix mondial', note: 88, t: 7200, francs: 11000, gelee: 30, renom: 2800, ech: 'Monde' },
-  { nom: 'Championnat du monde', note: 96, t: 14400, francs: 40000, gelee: 60, renom: 6000, ech: 'Monde' },
+  { nom: 'Foire de la région', note: 36, t: 180, francs: 500, gelee: 8, renom: 150, ech: 'Région' },
+  { nom: 'Championnat national', note: 58, t: 900, francs: 1400, gelee: 12, renom: 500, ech: 'Pays' },
+  { nom: 'Coupe d’Europe', note: 78, t: 3600, francs: 4500, gelee: 20, renom: 1300, ech: 'Europe' },
+  { nom: 'Grand Prix mondial', note: 91, t: 7200, francs: 11000, gelee: 30, renom: 2800, ech: 'Monde' },
+  { nom: 'Championnat du monde', note: 98, t: 14400, francs: 40000, gelee: 60, renom: 6000, ech: 'Monde' },
 ];
 export const VILLES = [
   { id: 'geneve', nom: 'Genève', x: 49, y: 31, k: 1.3, t: 600, cout: 1500 }, { id: 'marrakech', nom: 'Marrakech', x: 46.5, y: 40, k: 1.5, t: 1800, cout: 4000 },

@@ -39,6 +39,7 @@ function imager(n) { for (const i of n.querySelectorAll('[data-img]')) { const k
 function habiller() {
   document.body.className = [...(corps.c || '').split(' ').filter(c => ['ouvert', 'haut', 'dedans', 'bagarre', 'libre', 'pique'].includes(c)), L?.etat === 'relie' ? 'relie' : ''].join(' '); $('#jeu').hidden = corps.m !== 'jeu'; $('#accueil').hidden = corps.m !== 'titre';
   const b = $('#agir'), a = corps.act; if (a) { b.hidden = !a.titre; b.classList.toggle('vise', !!corps.vise); const s = a.titre ? `${ic(corps.vise ? 'frelon' : 'main', 34)}<span></span>` : ''; if (b.dataset.s !== s) { b.dataset.s = s; b.innerHTML = s; } if (a.titre) b.lastChild.textContent = a.titre; } else b.dataset.s = '';
+  if (!$('#idee').hidden) { const r = $('#mission').getBoundingClientRect(); $('#idee').style.top = r.bottom + 8 + 'px'; $('#idee').style.left = r.left + 'px'; }
   document.body.classList.toggle('barre', !$('#barrebat').hidden); document.body.style.setProperty('--bh', $('#barrebat').offsetHeight + 'px');
   $('#pinfo').textContent = corps.m === 'perso' ? '' : corps.vise ? 'Glisse pour viser, tape pour frapper' : corps.pose ? 'Glisse pour placer' : corps.c?.includes('haut') ? 'Glisse pour te déplacer, pince pour zoomer' : corps.c?.includes('libre') ? '' : 'Glisse pour regarder, pince pour zoomer';
 }

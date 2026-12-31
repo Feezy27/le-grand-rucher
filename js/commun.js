@@ -40,6 +40,7 @@ const D = {
   sa: '<path d="M12 22c0-5 0-7 0-9M12 15C5 16 3 11 4 6c3 0 4 1 5 3 0-3 1-6 3-7 2 1 3 4 3 7 1-2 2-3 5-3 1 5-1 10-8 9z" fill="#e07a2c" stroke="#9a4412" stroke-width="1.5" stroke-linejoin="round"/>',
   sh: '<g stroke="#4d93c9" stroke-width="2.2" stroke-linecap="round">' + [0, 60, 120].map(a => `<path d="M12 2v20M9 4.5l3 3 3-3M9 19.5l3-3 3 3" fill="none" transform="rotate(${a} 12 12)"/>`).join('') + '</g>',
   tele: '<rect x="1.5" y="4" width="21" height="13.5" rx="2" fill="#17463d" stroke="#0f332c" stroke-width="1.5"/><rect x="4" y="6.500" width="16" height="8.500" fill="#a9d3dd"/><path d="M4 15l4.500-4 3 2.500 3.500-4 5 5.500z" fill="#57b560"/><path d="M8 20.500h8" stroke="#0f332c" stroke-width="2.400" stroke-linecap="round"/>',
+  monte: '<path d="M12 3l8 8.500h-4.600V20H8.600v-8.500H4z" fill="#5da33c" stroke="#fff" stroke-width="1.600" stroke-linejoin="round"/>',
   main: '<path d="M8 13V5.5a1.7 1.7 0 013.4 0V11l6 1.3c1.5.3 2.3 1.5 2.1 3l-.8 6H10l-4.8-6.6c-1-1.4.8-3 2-2z" fill="#fff" stroke="#17463d" stroke-width="1.6" stroke-linejoin="round"/>',
 };
 export const ic = (k, t = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${t}" height="${t}" aria-hidden="true">${D[k]}</svg>`;
